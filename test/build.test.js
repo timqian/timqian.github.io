@@ -209,10 +209,7 @@ test('buildSite renders pages, feed, sitemap, robots, CNAME and assets from cont
     assert.ok(feed.includes('href="https://example.com/blog/posts/' + SLUG_A + '/"'));
     assert.ok(feed.includes('<title>把代币 &amp; 付给 &lt;让它更值钱&gt; 的人</title>'));
     assert.ok(feed.includes('href="https://example.com/blog/feed.xml"'));
-    assert.ok(!feed.includes('heading-anchor'));
-    assert.ok(feed.includes('&lt;blockquote&gt;'));
-    assert.ok(feed.includes('引用 Tim'));
-    assert.ok(feed.includes(`https://cdn.bodhi.wtf/${IMG_3}?optimizer=image&amp;width=1240`));
+    assert.ok(!feed.includes('<content'));
     assert.ok(feed.includes('<updated>2026-12-16T06:05:47.000Z</updated>'));
 
     // Sitemap / robots

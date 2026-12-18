@@ -42,12 +42,6 @@ function feedBaseUrl(ctx) {
   return ctx.site.url || 'http://localhost:4321';
 }
 
-function stripForFeed(html) {
-  return String(html || '')
-    .replace(/<a class="heading-anchor"[^>]*>.*?<\/a>/g, '')
-    .trim();
-}
-
 function renderHead(
   ctx,
   {
@@ -323,7 +317,7 @@ export function renderNotFound(ctx) {
 }
 
 export function renderFeed(ctx) {
-  const { posts, config, site } = ctx;
+  const { posts, site } = ctx;
   const base = feedBaseUrl(ctx);
   const homeUrl = `${base}/`;
   const feedUrl = `${base}/feed.xml`;
@@ -333,19 +327,6 @@ export function renderFeed(ctx) {
   const entries = posts
     .map((post) => {
       const url = `${base}${postPathname(post)}`;
-      const rendered = ctx.rendered.get(post.slug)?.html || '';
-      let content = stripForFeed(rendered);
-      const leftover = galleryImageIds(post);
-      if (leftover.length > 0) {
-        content += leftover
-          .map((id) => `<p><img src="${cdnImageUrl(config.cdnBase, id, IMAGE_WIDTH)}" alt="文章配图"></p>`)
-          .join('');
-      }
-      if (post.quote && post.quote.excerpt) {
-        const quoteAuthor = post.quote.authorName || shortAddress(post.quote.creator) || 'Bodhi';
-        content += `<blockquote><p>引用 ${escapeHtml(quoteAuthor)}：${escapeHtml(post.quote.excerpt)}</p></blockquote>`;
-      }
-      if (!content.trim()) content = `<p>${escapeHtml(post.excerpt || post.title)}</p>`;
       const postAuthor = post.authorName || shortAddress(post.author) || siteAuthor;
       return `  <entry>
     <title>${escapeXml(post.title)}</title>
@@ -355,7 +336,6 @@ export function renderFeed(ctx) {
     <updated>${escapeXml(post.date)}</updated>
     <author><name>${escapeXml(postAuthor)}</name></author>
     <summary type="text">${escapeXml(post.excerpt || '')}</summary>
-    <content type="html">${escapeXml(content)}</content>
   </entry>`;
     })
     .join('\n');
