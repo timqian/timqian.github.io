@@ -1,30 +1,9 @@
 {
-  "token": "0x32bE644989F136C33319d9558460924642778C35",
-  "tokenName": "Bodhi",
-  "tokenSymbol": "BODHI",
-  "postCount": 143,
+  "token": "0xa7124c461868F7Be94FB53197d7bB057D568c91e",
+  "tokenName": "BB",
+  "tokenSymbol": "BB",
+  "postCount": 1,
   "names": {
-    "0xe49d20982332d013be53035543db2437f0173879": "Luyao",
-    "0x66616685715c802642cc33f77a4dcc8177b13f6e": "Tim Qian",
-    "0x851bdedc8a41e46c5a078f7f9aee4a0daad5d1b5": "lima",
-    "0x73c7448760517e3e6e416b2c130e3c6db2026a1d": "李大狗LDG",
-    "0x478188740452da78dbef5d85bbd0e2bf300b579e": "he.L.D",
-    "0xb40eb281482d93d229ce4345980adafc88d530f7": "科比也干了",
-    "0x7271dff0589410811d09bfd2b2d535047f52c04f": "也是 Tim Qian",
-    "0xfc6bc3d534b680ed67c486b171ec0a1357d813c3": "还是 Luyao",
-    "0x28a785adee7491f927240280a3e810b7aa5f3b92": "仍是 Tim Qian",
-    "0x452bc759107c0e82a4c7e4aa37f6e673290487ee": "菲利斯",
-    "0x18deee9699526f8c8a87004b2e4e55029fb26b9a": "Livid",
-    "0x4e04d0bad567fe584a74a191c85482dc54a388a5": "miaoz",
-    "0x3dcfe8b29202cdde86cc467e4f59df2493cc4fa2": "也是 Luyao",
-    "0xd77b8559d344626d2cb69cf5b5a79a30d90e8a66": "awen",
-    "0xad7cb1ef9da833e7e742d40cc80406be4dc3c359": "flyfly",
-    "0x0ca790dfd6f41dffb8555abdd12498bb6ab0490a": "SHAQ",
-    "0xb21317b3dbded16d7275ab31fc3a3435ba34d6d0": "BeWater",
-    "0x3bb8c84b59a1c298d232e653e020b067ad13e2fa": "我是牛牛",
-    "0x1f9dcec769c58589ec84c387dd72a1dfe7a365ed": "kairos",
-    "0x06737052e87392acad6b5a23c8ded8dd8e4db07d": "Bodhi",
-    "0x6f0c3105444e9ad288ed64674c12420593a1efb2": "doing",
-    "0xda1d0c7f174effba98ea1e31424418dc9aeaea22": "Ashu"
+    "0x66616685715c802642cc33f77a4dcc8177b13f6e": "Tim Qian"
   }
 }
