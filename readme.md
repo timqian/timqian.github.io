@@ -56,6 +56,7 @@ GitHub Action 会自动定时同步你在 Bodhi 上发表的内容到这个 repo
 | `SITE_DESCRIPTION` | 否 | 站点副标题 / 简介，同时用于 SEO 与 RSS；配置后显示在首页标题下方 |
 | `SITE_LOGO` | 否 | 左上角 logo，支持 `https://...` 图片地址或 `assets/` 下的文件路径（如 `assets/logo.svg`）；留空则不显示 |
 | `SITE_LINK_COLOR` | 否 | 链接颜色（也兼容 `LINK_COLOR`），十六进制颜色值，在 `.env` 中写成 `SITE_LINK_COLOR="#61b04b"`；留空使用默认配色 |
+| `SITE_SELECTION_COLOR` | 否 | 选中文字的背景色（也兼容 `SELECTION_COLOR`），十六进制颜色值，在 `.env` 中写成 `SITE_SELECTION_COLOR="#d9d9d9"`；留空使用默认配色 |
 | `ABOUT_POST` | 否 | 把某一篇文章作为 About 页固定在右上角（RSS 左边），填 actionKey（如 `v2-1`）、slug（如 `2026-12-18`）或 `ar://` URI；留空则不显示 |
 | `IGNORE_POSTS` | 否 | 忽略某些文章，填 actionKey（如 `v2-2`）、slug（如 `2026-12-18-2`）或 `ar://` URI，多个用逗号分隔；同步时会跳过并移除已同步的对应文章（也兼容 `IGNORED_POSTS`） |
 | `SHOW_QUOTES` | 否 | 是否显示引用他人内容的 action，默认 `false`（不显示/不同步）；设为 `true` 会显示引用卡片（也兼容 `INCLUDE_QUOTES`） |

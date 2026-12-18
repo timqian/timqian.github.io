@@ -48,6 +48,7 @@ jobs:
           SITE_DESCRIPTION: ${{ vars.SITE_DESCRIPTION }}
           SITE_LOGO: ${{ vars.SITE_LOGO }}
           SITE_LINK_COLOR: ${{ vars.SITE_LINK_COLOR }}
+          SITE_SELECTION_COLOR: ${{ vars.SITE_SELECTION_COLOR }}
           ABOUT_POST: ${{ vars.ABOUT_POST }}
           IGNORE_POSTS: ${{ vars.IGNORE_POSTS }}
           SHOW_QUOTES: ${{ vars.SHOW_QUOTES }}
@@ -78,6 +79,7 @@ jobs:
           SITE_DESCRIPTION: ${{ vars.SITE_DESCRIPTION }}
           SITE_LOGO: ${{ vars.SITE_LOGO }}
           SITE_LINK_COLOR: ${{ vars.SITE_LINK_COLOR }}
+          SITE_SELECTION_COLOR: ${{ vars.SITE_SELECTION_COLOR }}
           ABOUT_POST: ${{ vars.ABOUT_POST }}
           IGNORE_POSTS: ${{ vars.IGNORE_POSTS }}
           SHOW_QUOTES: ${{ vars.SHOW_QUOTES }}

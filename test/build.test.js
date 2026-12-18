@@ -413,3 +413,20 @@ test('buildSite omits the About link when ABOUT_POST does not match any visible 
     }
   });
 });
+
+test('buildSite applies custom SITE_SELECTION_COLOR together with link color', async () => {
+  await withTempDir(async (root) => {
+    await seedProject(root);
+    await buildSite({
+      root,
+      assetRoot: PROJECT_ROOT,
+      env: { ...fullEnv, SITE_SELECTION_COLOR: '#d9d9d9' },
+    });
+    const index = await readFile(path.join(root, 'dist', 'index.html'), 'utf8');
+    assert.ok(
+      index.includes(
+        '<style>:root{--link-color:#61b04b;--link-hover:#61b04b;--selection:#d9d9d9;}</style>',
+      ),
+    );
+  });
+});

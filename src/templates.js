@@ -79,9 +79,15 @@ function renderHead(
     `<link rel="alternate" type="application/atom+xml" title="${escapeHtml(site.title)}" href="${rootPrefix}feed.xml">`,
     `<link rel="stylesheet" href="${rootPrefix}${escapeHtml(assets.css)}">`,
   );
-  const linkColor = ctx.config.siteLinkColor;
-  if (linkColor) {
-    lines.push(`<style>:root{--link-color:${linkColor};--link-hover:${linkColor};}</style>`);
+  const customVars = [];
+  if (ctx.config.siteLinkColor) {
+    customVars.push(`--link-color:${ctx.config.siteLinkColor}`, `--link-hover:${ctx.config.siteLinkColor}`);
+  }
+  if (ctx.config.siteSelectionColor) {
+    customVars.push(`--selection:${ctx.config.siteSelectionColor}`);
+  }
+  if (customVars.length > 0) {
+    lines.push(`<style>:root{${customVars.join(';')};}</style>`);
   }
 
   // Open Graph / Twitter

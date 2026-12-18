@@ -158,6 +158,11 @@ export function loadConfig(env = process.env, root = process.cwd()) {
     problems.push(`SITE_LINK_COLOR 必须是十六进制颜色（如 #61b04b）：${siteLinkColor}`);
   }
 
+  const siteSelectionColor = clean(env.SITE_SELECTION_COLOR || env.SELECTION_COLOR);
+  if (siteSelectionColor && !/^#(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(siteSelectionColor)) {
+    problems.push(`SITE_SELECTION_COLOR 必须是十六进制颜色（如 #d9d9d9）：${siteSelectionColor}`);
+  }
+
   return {
     root: path.resolve(root),
     token,
@@ -171,6 +176,7 @@ export function loadConfig(env = process.env, root = process.cwd()) {
     siteAuthor: clean(env.SITE_AUTHOR),
     siteLogo,
     siteLinkColor,
+    siteSelectionColor,
     aboutPost: clean(env.ABOUT_POST),
     ignoredPosts: parseIgnoreList(env.IGNORE_POSTS || env.IGNORED_POSTS),
     showQuotes: /^(1|true|yes|on)$/i.test(clean(env.SHOW_QUOTES || env.INCLUDE_QUOTES)),

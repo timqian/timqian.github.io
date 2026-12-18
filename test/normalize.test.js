@@ -179,6 +179,18 @@ test('loadConfig accepts SITE_LINK_COLOR (or LINK_COLOR) as a hex color', () => 
   assert.ok(bad.problems.some((problem) => problem.includes('SITE_LINK_COLOR')));
 });
 
+test('loadConfig accepts SITE_SELECTION_COLOR (or SELECTION_COLOR) as a hex color', () => {
+  const site = loadConfig({ TOKEN, AUTHORS: AUTHOR_A, SITE_SELECTION_COLOR: '#d9d9d9' });
+  assert.equal(site.siteSelectionColor, '#d9d9d9');
+  assert.deepEqual(site.problems, []);
+
+  const alias = loadConfig({ TOKEN, AUTHORS: AUTHOR_A, SELECTION_COLOR: '#abc' });
+  assert.equal(alias.siteSelectionColor, '#abc');
+
+  const bad = loadConfig({ TOKEN, AUTHORS: AUTHOR_A, SITE_SELECTION_COLOR: 'yellow' });
+  assert.ok(bad.problems.some((problem) => problem.includes('SITE_SELECTION_COLOR')));
+});
+
 test('loadConfig: SITE_URL wins over CNAME and repository, CNAME trailing slash normalized', () => {
   const withCname = loadConfig({
     TOKEN,
