@@ -1,0 +1,25 @@
+{
+  "name": "bb-bodhi-blog",
+  "version": "1.0.0",
+  "description": "Write on Bodhi, publish as a blog on GitHub Pages.",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "sync": "node scripts/sync.js",
+    "build": "node scripts/build.js",
+    "preview": "node scripts/preview.js",
+    "dev": "npm run sync && npm run build && npm run preview",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "dotenv": "^17.2.3",
+    "highlight.js": "^11.11.1",
+    "markdown-it": "^14.1.0",
+    "markdown-it-task-lists": "^2.1.1",
+    "yaml": "^2.8.1"
+  }
+}

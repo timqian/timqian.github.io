@@ -1,0 +1,103 @@
+name: Sync Bodhi & Deploy Pages
+
+on:
+  schedule:
+    # 每 6 小时同步一次（UTC 时间，GitHub 定时任务可能有几分钟延迟）
+    - cron: "23 */6 * * *"
+  push:
+    branches: [main, master]
+    # 同步机器人回写 content/ 时不需要再触发一轮构建（本轮已部署）
+    paths-ignore:
+      - "content/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bodhi-blog-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pages: write
+      id-token: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Sync posts from Bodhi
+        env:
+          # 可选：在仓库 Settings → Secrets and variables → Actions → Variables
+          # 里配置这些变量可以覆盖仓库中的 .env；留空（未配置）时使用 .env 文件。
+          TOKEN: ${{ vars.TOKEN }}
+          AUTHORS: ${{ vars.AUTHORS }}
+          SITE_TITLE: ${{ vars.SITE_TITLE }}
+          SITE_DESCRIPTION: ${{ vars.SITE_DESCRIPTION }}
+          SITE_AUTHOR: ${{ vars.SITE_AUTHOR }}
+          SITE_URL: ${{ vars.SITE_URL }}
+          CNAME: ${{ vars.CNAME }}
+          SITE_REPO: ${{ vars.SITE_REPO }}
+          TIMEZONE: ${{ vars.TIMEZONE }}
+          SITE_LANG: ${{ vars.SITE_LANG }}
+        run: npm run sync
+
+      - name: Commit synced content
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add content
+          if git diff --cached --quiet; then
+            echo "内容没有变化，跳过提交。"
+          else
+            git commit -m "chore: sync content from Bodhi"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
+
+      - name: Build site
+        env:
+          TOKEN: ${{ vars.TOKEN }}
+          AUTHORS: ${{ vars.AUTHORS }}
+          SITE_TITLE: ${{ vars.SITE_TITLE }}
+          SITE_DESCRIPTION: ${{ vars.SITE_DESCRIPTION }}
+          SITE_AUTHOR: ${{ vars.SITE_AUTHOR }}
+          SITE_URL: ${{ vars.SITE_URL }}
+          CNAME: ${{ vars.CNAME }}
+          SITE_REPO: ${{ vars.SITE_REPO }}
+          TIMEZONE: ${{ vars.TIMEZONE }}
+          SITE_LANG: ${{ vars.SITE_LANG }}
+        run: npm run build
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    permissions:
+      pages: write
+      id-token: write
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

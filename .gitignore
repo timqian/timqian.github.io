@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.DS_Store
+*.log
+
+# 注意：.env 里只有公开的链上地址（TOKEN / AUTHORS 等），
+# GitHub Actions 需要读取它（或改用仓库 Variables），所以不要忽略 .env。
