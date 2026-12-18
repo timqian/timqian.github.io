@@ -39,46 +39,12 @@ export function normalizeNewlines(value) {
   return String(value ?? '').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
 }
 
-const dateFormatters = new Map();
-
-export function getDateFormatter(timeZone) {
-  let formatter = dateFormatters.get(timeZone);
-  if (!formatter) {
-    formatter = new Intl.DateTimeFormat('en-CA', {
-      timeZone,
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-    });
-    dateFormatters.set(timeZone, formatter);
-  }
-  return formatter;
-}
-
-export function assertTimeZone(timeZone) {
-  try {
-    getDateFormatter(timeZone);
-  } catch {
-    throw new Error(`无效的时区：${timeZone}（请使用 IANA 时区名，如 Asia/Shanghai）`);
-  }
-}
-
 export function toDate(value) {
   const date = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(date.getTime())) {
     throw new Error(`无效的日期：${value}`);
   }
   return date;
-}
-
-/** Format as YYYY-MM-DD in the given IANA time zone. */
-export function formatDate(value, timeZone) {
-  const date = toDate(value);
-  const parts = getDateFormatter(timeZone).formatToParts(date);
-  const year = parts.find((part) => part.type === 'year')?.value ?? '0000';
-  const month = parts.find((part) => part.type === 'month')?.value ?? '00';
-  const day = parts.find((part) => part.type === 'day')?.value ?? '00';
-  return `${year}-${month}-${day}`;
 }
 
 /** Format as YYYY-MM-DD in UTC (stable for slugs and sitemaps). */

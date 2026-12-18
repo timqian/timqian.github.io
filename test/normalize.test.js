@@ -123,7 +123,6 @@ test('loadConfig derives site URL and repo URL from GitHub environment', () => {
   assert.deepEqual(config.problems, []);
   assert.equal(config.siteUrl, 'https://alice.github.io/my-blog');
   assert.equal(config.repoUrl, 'https://github.com/Alice/my-blog');
-  assert.equal(config.timezone, 'Asia/Shanghai');
   assert.equal(config.siteLang, 'zh-CN');
   assert.equal(config.apiBase, 'https://api.bodhi.wtf/v1');
   assert.equal(config.siteLogo, '');
@@ -151,6 +150,11 @@ test('parseIgnoreList / isIgnoredPost match actionKey, slug and URI', () => {
   assert.equal(isIgnoredPost(set, { slug: '2026-12-18-2' }), true);
   assert.equal(isIgnoredPost(set, { uri: 'ar://abc' }), false);
   assert.equal(isIgnoredPost(set, { actionKey: 'v2-3', slug: '2026-12-18-3' }), false);
+});
+
+test('loadConfig reads ABOUT_POST', () => {
+  assert.equal(loadConfig({ TOKEN, AUTHORS: AUTHOR_A }).aboutPost, '');
+  assert.equal(loadConfig({ TOKEN, AUTHORS: AUTHOR_A, ABOUT_POST: ' 2026-12-18 ' }).aboutPost, '2026-12-18');
 });
 
 test('isQuoteOfOtherPerson distinguishes quotes of others from self quotes', () => {
@@ -203,8 +207,8 @@ test('loadConfig surfaces sync problems; offline builds simply ignore them', () 
   assert.match(missingToken.problems[0], /缺少 TOKEN/);
   assert.equal(missingToken.siteUrl, '');
 
-  const bad = loadConfig({ TOKEN: 'nope', AUTHORS: 'bad', TIMEZONE: 'Nowhere/X', SITE_URL: 'ftp://x' });
-  assert.equal(bad.problems.length, 4);
+  const bad = loadConfig({ TOKEN: 'nope', AUTHORS: 'bad', SITE_URL: 'ftp://x' });
+  assert.equal(bad.problems.length, 3);
   assert.throws(() => assertSyncConfig(bad), ConfigError);
 });
 

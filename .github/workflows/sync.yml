@@ -48,13 +48,13 @@ jobs:
           SITE_DESCRIPTION: ${{ vars.SITE_DESCRIPTION }}
           SITE_LOGO: ${{ vars.SITE_LOGO }}
           SITE_LINK_COLOR: ${{ vars.SITE_LINK_COLOR }}
+          ABOUT_POST: ${{ vars.ABOUT_POST }}
           IGNORE_POSTS: ${{ vars.IGNORE_POSTS }}
           SHOW_QUOTES: ${{ vars.SHOW_QUOTES }}
           SITE_AUTHOR: ${{ vars.SITE_AUTHOR }}
           SITE_URL: ${{ vars.SITE_URL }}
           CNAME: ${{ vars.CNAME }}
           SITE_REPO: ${{ vars.SITE_REPO }}
-          TIMEZONE: ${{ vars.TIMEZONE }}
           SITE_LANG: ${{ vars.SITE_LANG }}
         run: npm run sync
 
@@ -78,13 +78,13 @@ jobs:
           SITE_DESCRIPTION: ${{ vars.SITE_DESCRIPTION }}
           SITE_LOGO: ${{ vars.SITE_LOGO }}
           SITE_LINK_COLOR: ${{ vars.SITE_LINK_COLOR }}
+          ABOUT_POST: ${{ vars.ABOUT_POST }}
           IGNORE_POSTS: ${{ vars.IGNORE_POSTS }}
           SHOW_QUOTES: ${{ vars.SHOW_QUOTES }}
           SITE_AUTHOR: ${{ vars.SITE_AUTHOR }}
           SITE_URL: ${{ vars.SITE_URL }}
           CNAME: ${{ vars.CNAME }}
           SITE_REPO: ${{ vars.SITE_REPO }}
-          TIMEZONE: ${{ vars.TIMEZONE }}
           SITE_LANG: ${{ vars.SITE_LANG }}
         run: npm run build
 

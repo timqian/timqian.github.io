@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { assertTimeZone, isAddress } from './utils.js';
+import { isAddress } from './utils.js';
 
 export class ConfigError extends Error {
   constructor(problems) {
@@ -124,19 +124,12 @@ function deriveRepoUrl(env) {
 export function loadConfig(env = process.env, root = process.cwd()) {
   const token = clean(env.TOKEN);
   const parsedAuthors = parseAuthors(env.AUTHORS);
-  const timezone = clean(env.TIMEZONE) || 'Asia/Shanghai';
   const problems = [...parsedAuthors.problems];
 
   if (!token) {
     problems.push('缺少 TOKEN：请填写 Bodhi token 地址（0x 开头的 40 位十六进制地址）');
   } else if (!isAddress(token)) {
     problems.push(`TOKEN 地址无效：${token}（应为 0x 开头的 40 位十六进制地址）`);
-  }
-
-  try {
-    assertTimeZone(timezone);
-  } catch (error) {
-    problems.push(error.message);
   }
 
   for (const key of ['BODHI_API_BASE', 'BODHI_CDN_BASE', 'BODHI_WEB_BASE']) {
@@ -178,12 +171,12 @@ export function loadConfig(env = process.env, root = process.cwd()) {
     siteAuthor: clean(env.SITE_AUTHOR),
     siteLogo,
     siteLinkColor,
+    aboutPost: clean(env.ABOUT_POST),
     ignoredPosts: parseIgnoreList(env.IGNORE_POSTS || env.IGNORED_POSTS),
     showQuotes: /^(1|true|yes|on)$/i.test(clean(env.SHOW_QUOTES || env.INCLUDE_QUOTES)),
     siteLang: clean(env.SITE_LANG) || 'zh-CN',
     siteUrl: explicitSiteUrl && !/^https?:\/\//i.test(explicitSiteUrl) ? '' : deriveSiteUrl(env, cname),
     repoUrl: deriveRepoUrl(env),
-    timezone,
     cname,
     problems,
   };

@@ -1,7 +1,6 @@
 import {
   escapeHtml,
   escapeXml,
-  formatDate,
   formatUtcDate,
   shortAddress,
 } from './utils.js';
@@ -117,10 +116,14 @@ function renderHeader(ctx, rootPrefix) {
   const logoHtml = logoSrc
     ? `<img class="brand-mark" src="${escapeHtml(logoSrc)}" alt="" decoding="async">`
     : '';
+  const aboutHref = site.about ? `${rootPrefix}${site.about.pathname.slice(1)}` : '';
+  const aboutHtml = aboutHref
+    ? `<a class="header-link" href="${escapeHtml(aboutHref)}">About</a>`
+    : '';
   return `<header class="site-header">
   <a class="brand" href="${rootPrefix}">${logoHtml}<span class="brand-name">${escapeHtml(site.title)}</span></a>
   <div class="header-actions">
-    <a class="icon-btn" href="${rootPrefix}feed.xml" aria-label="RSS 订阅" title="RSS 订阅">${ICONS.rss}</a>
+    ${aboutHtml}<a class="icon-btn" href="${rootPrefix}feed.xml" aria-label="RSS 订阅" title="RSS 订阅">${ICONS.rss}</a>
     <button class="icon-btn theme-toggle" type="button" data-theme-toggle aria-label="切换深浅色主题" title="切换深浅色主题">${ICONS.moon}${ICONS.sun}</button>
   </div>
 </header>`;
@@ -178,7 +181,7 @@ export function renderHome(ctx) {
   if (posts.length > 0) {
     const items = posts
       .map((post) => {
-        const dateLabel = formatDate(post.date, config.timezone);
+        const dateLabel = formatUtcDate(post.date);
         return `<li class="post-item"><a class="post-link" href="posts/${escapeHtml(post.slug)}/">${escapeHtml(post.title)}</a><time class="post-date" datetime="${escapeHtml(post.date)}">${escapeHtml(dateLabel)}</time></li>`;
       })
       .join('\n');
@@ -236,7 +239,7 @@ export function renderPost(ctx, post) {
   const rootPrefix = '../../';
   const rendered = ctx.rendered.get(post.slug) || { html: '' };
   const canonical = absoluteUrl(ctx, postPathname(post));
-  const dateLabel = formatDate(post.date, config.timezone);
+  const dateLabel = formatUtcDate(post.date);
 
   const bodyImageMatch = /<img[^>]+src="([^"]+)"/.exec(rendered.html);
   let ogImage = '';

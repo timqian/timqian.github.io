@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import {
   escapeHtml,
   escapeXml,
-  formatDate,
   formatUtcDate,
   isAddress,
   mapLimit,
@@ -11,7 +10,6 @@ import {
   shortAddress,
   truncateText,
   uniqueBy,
-  assertTimeZone,
 } from '../src/utils.js';
 
 test('escapeHtml / escapeXml escape markup characters', () => {
@@ -33,18 +31,10 @@ test('normalizeNewlines strips BOM and normalizes CRLF/CR', () => {
   assert.equal(normalizeNewlines('\uFEFFa\r\nb\rc'), 'a\nb\nc');
 });
 
-test('formatDate uses the requested time zone; formatUtcDate stays UTC', () => {
-  const iso = '2026-06-28T17:30:00.000Z';
-  assert.equal(formatDate(iso, 'Asia/Shanghai'), '2026-06-29');
-  assert.equal(formatDate(iso, 'America/Los_Angeles'), '2026-06-28');
-  assert.equal(formatDate(iso, 'UTC'), '2026-06-28');
-  assert.equal(formatUtcDate(iso), '2026-06-28');
-  assert.throws(() => formatDate('not a date', 'UTC'), /无效的日期/);
-});
-
-test('assertTimeZone validates IANA names', () => {
-  assert.doesNotThrow(() => assertTimeZone('Asia/Shanghai'));
-  assert.throws(() => assertTimeZone('Mars/Olympus'), /无效的时区/);
+test('formatUtcDate formats as YYYY-MM-DD in UTC', () => {
+  assert.equal(formatUtcDate('2026-06-28T17:30:00.000Z'), '2026-06-28');
+  assert.equal(formatUtcDate('2026-06-28T23:59:59.000Z'), '2026-06-28');
+  assert.throws(() => formatUtcDate('not a date'), /无效的日期/);
 });
 
 test('isAddress / shortAddress', () => {

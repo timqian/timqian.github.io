@@ -136,7 +136,7 @@ test('buildSite renders pages, feed, sitemap, robots, CNAME and assets from cont
     assert.ok(index.includes(`href="posts/${SLUG_A}/"`));
     assert.ok(index.includes(`href="posts/${SLUG_B}/"`));
     assert.ok(index.includes('2026-12-16'));
-    assert.ok(index.includes('2026-06-29'), 'date should be formatted in Asia/Shanghai');
+    assert.ok(index.includes('2026-06-28'), 'date should be formatted in UTC');
     assert.ok(index.includes('把代币 &amp; 付给 &lt;让它更值钱&gt; 的人'));
     assert.match(
       index,
@@ -189,7 +189,7 @@ test('buildSite renders pages, feed, sitemap, robots, CNAME and assets from cont
     assert.ok(pageA.includes('<dialog class="lightbox" id="lightbox"'));
 
     // Post B: title + date, table + task list, no quote/gallery
-    assert.ok(pageB.includes('<time class="post-date" datetime="2026-06-28T18:00:00.000Z">2026-06-29</time>'));
+    assert.ok(pageB.includes('<time class="post-date" datetime="2026-06-28T18:00:00.000Z">2026-06-28</time>'));
     assert.ok(pageB.includes('<div class="table-wrap"><table>'));
     assert.ok(pageB.includes('type="checkbox"'));
     assert.ok(pageB.includes('class="task-list-item enabled"'));
@@ -378,4 +378,38 @@ test('buildSite hides quote-of-others posts by default unless SHOW_QUOTES is ena
   });
 });
 
+test('buildSite pins a post as the About link left of RSS when ABOUT_POST is configured', async () => {
+  await withTempDir(async (root) => {
+    await seedProject(root);
+    for (const value of [SLUG_B, postB.actionKey, postB.uri]) {
+      await buildSite({ root, assetRoot: PROJECT_ROOT, env: { ...fullEnv, ABOUT_POST: value } });
+      const dist = path.join(root, 'dist');
+      const index = await readFile(path.join(dist, 'index.html'), 'utf8');
+      const pageA = await readFile(path.join(dist, 'posts', SLUG_A, 'index.html'), 'utf8');
+      assert.ok(
+        index.includes(
+          `<a class="header-link" href="./posts/${SLUG_B}/">About</a><a class="icon-btn" href="./feed.xml"`,
+        ),
+        `expected relative About link before RSS for ABOUT_POST=${value}`,
+      );
+      assert.ok(
+        pageA.includes(
+          `<a class="header-link" href="../../posts/${SLUG_B}/">About</a><a class="icon-btn" href="../../feed.xml"`,
+        ),
+      );
+    }
+  });
+});
 
+test('buildSite omits the About link when ABOUT_POST does not match any visible post', async () => {
+  await withTempDir(async (root) => {
+    await seedProject(root);
+    for (const value of ['', 'v2-404', postB.slug]) {
+      const env = { ...fullEnv, ABOUT_POST: value };
+      if (value === postB.slug) env.IGNORE_POSTS = postB.slug;
+      await buildSite({ root, assetRoot: PROJECT_ROOT, env });
+      const index = await readFile(path.join(root, 'dist', 'index.html'), 'utf8');
+      assert.ok(!index.includes('class="header-link"'), `unexpected About link for ABOUT_POST=${value}`);
+    }
+  });
+});

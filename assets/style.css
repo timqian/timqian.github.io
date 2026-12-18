@@ -223,6 +223,24 @@ input:focus-visible,
   background: var(--bg-secondary);
 }
 
+.header-link {
+  display: inline-flex;
+  align-items: center;
+  height: 2.15rem;
+  padding: 0 0.6rem;
+  border-radius: 999px;
+  color: var(--text-muted);
+  font-size: 0.84rem;
+  line-height: 1;
+  text-decoration: none;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.header-link:hover {
+  color: var(--text-primary);
+  background: var(--bg-secondary);
+}
+
 .icon-btn svg {
   display: block;
   width: 1.12rem;

@@ -92,6 +92,15 @@ export async function buildSite({ root = process.cwd(), assetRoot = root, env, l
     seenSlugs.add(post.slug);
   }
 
+  const aboutKey = config.aboutPost.trim().toLowerCase();
+  const aboutPost = aboutKey
+    ? posts.find((post) =>
+        [post.actionKey, post.slug, post.uri].some(
+          (value) => value && String(value).trim().toLowerCase() === aboutKey,
+        ),
+      ) || null
+    : null;
+
   const siteUrl = config.siteUrl;
   const basePath = normalizeBasePath(siteUrl);
   const names = buildNames(meta, posts);
@@ -143,6 +152,7 @@ export async function buildSite({ root = process.cwd(), assetRoot = root, env, l
       description: siteDescription,
       author: siteAuthor,
       logo: siteLogo,
+      about: aboutPost ? { title: aboutPost.title, pathname: `/posts/${aboutPost.slug}/` } : null,
       url: siteUrl,
       basePath,
       lang: config.siteLang,
