@@ -5,6 +5,7 @@ import { loadConfig, DEFAULT_DESCRIPTION, isIgnoredPost, isQuoteOfOtherPerson } 
 import { resolveEnv } from './env.js';
 import { readPosts, readSiteMeta, writeFileAtomic } from './content.js';
 import { createMarkdown } from './markdown.js';
+import { imagesDir, readLocalImageIndex } from './images.js';
 import { lookupName } from './normalize.js';
 import { shortAddress } from './utils.js';
 import {
@@ -82,7 +83,12 @@ export async function buildSite({ root = process.cwd(), assetRoot = root, env, l
       !isIgnoredPost(ignoreSet, post) &&
       (config.showQuotes || !isQuoteOfOtherPerson(post.quote, post.author)),
   );
-  const md = createMarkdown({ cdnBase: config.cdnBase });
+  const localImages = await readLocalImageIndex(root);
+  const md = createMarkdown({
+    cdnBase: config.cdnBase,
+    localImages: localImages.byId,
+    imagePrefix: '../../',
+  });
 
   const seenSlugs = new Set();
   for (const post of posts) {
@@ -146,6 +152,7 @@ export async function buildSite({ root = process.cwd(), assetRoot = root, env, l
   const ctx = {
     config,
     assets,
+    localImages: localImages.byId,
     posts,
     site: {
       title: siteTitle,
@@ -173,6 +180,14 @@ export async function buildSite({ root = process.cwd(), assetRoot = root, env, l
     const logoTarget = path.join(dist, siteLogo.url);
     await fs.mkdir(path.dirname(logoTarget), { recursive: true });
     await fs.writeFile(logoTarget, logoFile);
+  }
+  if (localImages.files.length > 0) {
+    const sourceDir = imagesDir(root);
+    const targetDir = path.join(dist, 'images');
+    await fs.mkdir(targetDir, { recursive: true });
+    await Promise.all(
+      localImages.files.map((file) => fs.copyFile(path.join(sourceDir, file), path.join(targetDir, file))),
+    );
   }
 
   const writes = [];

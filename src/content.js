@@ -17,7 +17,8 @@ export function siteMetaPath(root) {
 export async function writeFileAtomic(filePath, content) {
   await fs.mkdir(path.dirname(filePath), { recursive: true });
   const tmpPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
-  await fs.writeFile(tmpPath, content, 'utf8');
+  const binary = Buffer.isBuffer(content) || content instanceof Uint8Array;
+  await fs.writeFile(tmpPath, content, binary ? undefined : 'utf8');
   await fs.rename(tmpPath, filePath);
 }
 

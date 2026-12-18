@@ -33,6 +33,25 @@ export function galleryImageIds(post) {
   return (post.images || []).filter((id) => !body.includes(id));
 }
 
+function localImageFile(ctx, id) {
+  return ctx.localImages?.get?.(id) || '';
+}
+
+function postImageSources(ctx, id) {
+  const { config } = ctx;
+  const file = localImageFile(ctx, id);
+  if (file) {
+    const local = `../../images/${file}`;
+    return { src: local, full: local, fallback: arweaveUrl(id), local: true };
+  }
+  return {
+    src: cdnImageUrl(config.cdnBase, id, IMAGE_WIDTH),
+    full: cdnImageUrl(config.cdnBase, id, IMAGE_LARGE_WIDTH),
+    fallback: arweaveUrl(id),
+    local: false,
+  };
+}
+
 function absoluteUrl(ctx, pathname) {
   if (!ctx.site.url) return '';
   return `${ctx.site.url}${pathname.startsWith('/') ? pathname : `/${pathname}`}`;
@@ -206,12 +225,9 @@ ${listHtml}`;
 function renderGallery(ctx, post) {
   const leftover = galleryImageIds(post);
   if (leftover.length === 0) return { html: '', count: 0 };
-  const { config } = ctx;
   const images = leftover
     .map((id, index) => {
-      const src = cdnImageUrl(config.cdnBase, id, IMAGE_WIDTH);
-      const full = cdnImageUrl(config.cdnBase, id, IMAGE_LARGE_WIDTH);
-      const fallback = arweaveUrl(id);
+      const { src, full, fallback } = postImageSources(ctx, id);
       return `<img class="zoomable" src="${escapeHtml(src)}" data-full="${escapeHtml(full)}" data-fallback="${escapeHtml(fallback)}" alt="文章配图 ${index + 1}" loading="lazy" decoding="async">`;
     })
     .join('\n');
@@ -235,7 +251,7 @@ function renderQuote(post) {
 }
 
 export function renderPost(ctx, post) {
-  const { config, site } = ctx;
+  const { site } = ctx;
   const rootPrefix = '../../';
   const rendered = ctx.rendered.get(post.slug) || { html: '' };
   const canonical = absoluteUrl(ctx, postPathname(post));
@@ -253,8 +269,17 @@ export function renderPost(ctx, post) {
     .replaceAll('&gt;', '>');
   if (bodyImageMatch && /^https?:\/\//i.test(decodedSrc)) {
     ogImage = decodedSrc;
-  } else if (post.images.length > 0) {
-    ogImage = cdnImageUrl(config.cdnBase, post.images[0], IMAGE_WIDTH);
+  } else if (bodyImageMatch && decodedSrc.startsWith('../../')) {
+    const relative = decodedSrc.slice('../../'.length);
+    ogImage = absoluteUrl(ctx, `/${relative}`) || decodedSrc;
+  }
+  if (!ogImage && post.images.length > 0) {
+    const first = postImageSources(ctx, post.images[0]);
+    if (first.local) {
+      ogImage = absoluteUrl(ctx, `/${first.src.slice('../../'.length)}`) || first.src;
+    } else {
+      ogImage = first.src;
+    }
   }
 
   const head = renderHead(ctx, {

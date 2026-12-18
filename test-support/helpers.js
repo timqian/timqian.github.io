@@ -38,6 +38,8 @@ export function createMockBodhi({
   pageSize = 100,
   names = {},
   arweave = {},
+  images = {},
+  cdnImageStatus = 200,
   tokenInfoStatus = 200,
   repeatPage = false,
 } = {}) {
@@ -45,14 +47,45 @@ export function createMockBodhi({
   const listRequests = [];
   const detailRequests = [];
   const tokenRequests = [];
+  const imageRequests = [];
+
+  function defaultImageBytes(id) {
+    return Buffer.concat([
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+      Buffer.from(`mock:${id}`, 'utf8'),
+    ]);
+  }
+
+  function imagePayload(id) {
+    if (!Object.hasOwn(images, id)) return { bytes: defaultImageBytes(id), contentType: 'image/png' };
+    const entry = images[id];
+    if (entry == null) return null;
+    if (Buffer.isBuffer(entry) || entry instanceof Uint8Array) {
+      return { bytes: Buffer.from(entry), contentType: 'image/png' };
+    }
+    return { bytes: Buffer.from(entry.bytes), contentType: entry.contentType || 'image/png' };
+  }
 
   async function fetchImpl(input, init) {
     const url = new URL(String(input));
     const respond = (status, data) => ({
       ok: status >= 200 && status < 300,
       status,
+      headers: { get: (name) => (String(name).toLowerCase() === 'content-type' ? 'application/json' : null) },
       json: async () => data,
     });
+    const respondBinary = (status, bytes, contentType) => {
+      const buf = Buffer.from(bytes);
+      return {
+        ok: status >= 200 && status < 300,
+        status,
+        headers: { get: (name) => (String(name).toLowerCase() === 'content-type' ? contentType : null) },
+        arrayBuffer: async () => buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength),
+        json: async () => {
+          throw new Error('binary response is not JSON');
+        },
+      };
+    };
 
     if (url.hostname === 'api.bodhi.wtf') {
       const pathname = url.pathname;
@@ -110,17 +143,34 @@ export function createMockBodhi({
       return respond(404, { error: 'not found' });
     }
 
+    if (url.hostname === 'cdn.bodhi.wtf') {
+      const id = url.pathname.replace(/^\/+/, '').split('/')[0];
+      imageRequests.push({ host: 'cdn', id, url: String(input) });
+      if (cdnImageStatus !== 200) return respond(cdnImageStatus, { error: 'cdn unavailable' });
+      const payload = imagePayload(id);
+      if (!payload) return respond(404, { error: 'not found' });
+      return respondBinary(200, payload.bytes, payload.contentType);
+    }
+
     if (url.hostname === 'arweave.net') {
       const id = url.pathname.replace(/^\//, '');
-      arweaveRequests.push(id);
-      if (!Object.hasOwn(arweave, id)) return respond(404, { error: 'not found' });
-      return respond(200, arweave[id]);
+      if (Object.hasOwn(arweave, id)) {
+        arweaveRequests.push(id);
+        return respond(200, arweave[id]);
+      }
+      if (Object.hasOwn(images, id)) {
+        imageRequests.push({ host: 'arweave', id, url: String(input) });
+        const payload = imagePayload(id);
+        if (payload) return respondBinary(200, payload.bytes, payload.contentType);
+      }
+      imageRequests.push({ host: 'arweave', id, url: String(input) });
+      return respond(404, { error: 'not found' });
     }
 
     throw new Error(`Unexpected request in test mock: ${url}`);
   }
 
-  return { fetchImpl, listRequests, detailRequests, arweaveRequests, tokenRequests };
+  return { fetchImpl, listRequests, detailRequests, arweaveRequests, imageRequests, tokenRequests };
 }
 
 export function makeAction({

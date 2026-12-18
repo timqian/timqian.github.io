@@ -370,3 +370,97 @@ test('sync: AUTHORS accepts whitespace-separated upper-case addresses', async ()
     assert.equal(post.authorName, 'Carol');
   });
 });
+
+test('sync: mirrors referenced images into content/images and does not refetch them', async () => {
+  await withTempDir(async (root) => {
+    const action = makeAction({
+      actionKey: 'v2-90',
+      creator: AUTHOR_A,
+      createdAt: 1797900000,
+      body: `# 带图文章\n\n![图](ar://${IMG_3})`,
+      images: [IMG_1],
+    });
+    const mock = createMockBodhi({ actions: [action] });
+    const result = await sync({ root, env: envFor(), fetchImpl: mock.fetchImpl });
+    assert.equal(result.stats.added, 1);
+    assert.equal(result.stats.imagesDownloaded, 2);
+    assert.deepEqual(result.stats.imagesFailed, []);
+
+    const img1 = path.join(root, 'content', 'images', `${IMG_1}.png`);
+    const img3 = path.join(root, 'content', 'images', `${IMG_3}.png`);
+    assert.ok(existsSync(img1));
+    assert.ok(existsSync(img3));
+    const bytes = await readFile(img1);
+    assert.deepEqual([...bytes.subarray(0, 4)], [0x89, 0x50, 0x4e, 0x47]);
+    assert.deepEqual(
+      mock.imageRequests.map((r) => r.id).sort(),
+      [IMG_1, IMG_3].sort(),
+    );
+    assert.ok(mock.imageRequests.every((r) => r.host === 'cdn'));
+
+    const before = mock.imageRequests.length;
+    const second = await sync({ root, env: envFor(), fetchImpl: mock.fetchImpl });
+    assert.equal(mock.imageRequests.length, before, 'existing local images should not be downloaded again');
+    assert.equal(second.stats.imagesDownloaded, 0);
+    assert.equal(second.stats.imagesFailed.length, 0);
+  });
+});
+
+test('sync: falls back to Arweave for images, retries failures later, and prunes removed images', async () => {
+  await withTempDir(async (root) => {
+    const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46]);
+    const webp = Buffer.concat([
+      Buffer.from('RIFF'),
+      Buffer.from([0x10, 0x00, 0x00, 0x00]),
+      Buffer.from('WEBPVP8 '),
+      Buffer.from([0x00, 0x00, 0x00, 0x00]),
+    ]);
+    const action = makeAction({
+      actionKey: 'v2-91',
+      creator: AUTHOR_A,
+      createdAt: 1797900001,
+      body: `# 图\n\n![a](ar://${IMG_3})`,
+      images: [IMG_1, IMG_2],
+    });
+    const mock = createMockBodhi({
+      actions: [action],
+      cdnImageStatus: 404,
+      images: {
+        [IMG_1]: { bytes: jpeg, contentType: 'image/jpeg' },
+        [IMG_3]: { bytes: webp, contentType: 'image/webp' },
+      },
+    });
+    const result = await sync({ root, env: envFor(), fetchImpl: mock.fetchImpl });
+    assert.equal(result.stats.added, 1);
+    assert.equal(result.stats.imagesDownloaded, 2);
+    assert.equal(result.stats.imagesFailed.length, 1);
+    assert.equal(result.stats.imagesFailed[0].id, IMG_2);
+    assert.ok(existsSync(path.join(root, 'content', 'images', `${IMG_1}.jpg`)));
+    assert.ok(existsSync(path.join(root, 'content', 'images', `${IMG_3}.webp`)));
+    assert.ok(!existsSync(path.join(root, 'content', 'images', `${IMG_2}.png`)));
+    assert.ok(mock.imageRequests.some((r) => r.host === 'arweave' && r.id === IMG_1));
+    const [post] = await readPosts(root);
+    assert.deepEqual(post.images, [IMG_1, IMG_2]);
+
+    // A reused post still retries its missing image on the next sync.
+    const mock2 = createMockBodhi({ actions: [action] });
+    const second = await sync({ root, env: envFor(), fetchImpl: mock2.fetchImpl });
+    assert.equal(second.stats.reused, 1);
+    assert.equal(second.stats.imagesDownloaded, 1);
+    assert.ok(existsSync(path.join(root, 'content', 'images', `${IMG_2}.png`)));
+
+    const mock3 = createMockBodhi({ actions: [action] });
+    const third = await sync({
+      root,
+      env: { ...envFor(), IGNORE_POSTS: 'v2-91' },
+      fetchImpl: mock3.fetchImpl,
+    });
+    assert.equal(third.stats.removed, 1);
+    assert.equal(third.stats.imagesRemoved, 3);
+    for (const id of [IMG_1, IMG_2, IMG_3]) {
+      assert.ok(!existsSync(path.join(root, 'content', 'images', `${id}.png`)));
+      assert.ok(!existsSync(path.join(root, 'content', 'images', `${id}.jpg`)));
+      assert.ok(!existsSync(path.join(root, 'content', 'images', `${id}.webp`)));
+    }
+  });
+});

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fetchJson, HttpError } from '../src/api.js';
+import { fetchBinary, fetchJson, HttpError } from '../src/api.js';
 
 function jsonResponse(status, data) {
   return { ok: status >= 200 && status < 300, status, json: async () => data };
@@ -51,6 +51,41 @@ test('fetchJson throws HttpError for invalid JSON', async () => {
     (error) => error instanceof HttpError && /不是有效的 JSON/.test(error.message),
   );
   assert.equal(calls.length, 1);
+});
+
+test('fetchBinary retries retryable statuses and returns bytes with Content-Type', async () => {
+  let calls = 0;
+  const bytes = Buffer.from([0x89, 0x50, 0x4e, 0x47]);
+  const result = await fetchBinary('https://example.test/image', {
+    retryDelay: 1,
+    fetchImpl: async () => {
+      calls += 1;
+      if (calls === 1) return jsonResponse(503, { error: 'busy' });
+      return {
+        ok: true,
+        status: 200,
+        headers: { get: (name) => (name.toLowerCase() === 'content-type' ? 'image/png' : null) },
+        arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
+      };
+    },
+  });
+  assert.equal(calls, 2);
+  assert.deepEqual(result.bytes, bytes);
+  assert.equal(result.contentType, 'image/png');
+
+  await assert.rejects(
+    () =>
+      fetchBinary('https://example.test/empty', {
+        retries: 0,
+        fetchImpl: async () => ({
+          ok: true,
+          status: 200,
+          headers: { get: () => 'image/png' },
+          arrayBuffer: async () => new ArrayBuffer(0),
+        }),
+      }),
+    /响应内容为空/,
+  );
 });
 
 test('fetchJson wraps timeouts and network failures with the URL', async () => {

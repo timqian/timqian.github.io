@@ -427,3 +427,30 @@ test('buildSite applies custom SITE_SELECTION_COLOR together with link color', a
     );
   });
 });
+
+test('buildSite serves mirrored images from the repo and uses them for post images and og:image', async () => {
+  await withTempDir(async (root) => {
+    await seedProject(root);
+    const imageSourceDir = path.join(root, 'content', 'images');
+    await mkdir(imageSourceDir, { recursive: true });
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
+    const jpg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46]);
+    await writeFile(path.join(imageSourceDir, `${IMG_1}.png`), png);
+    await writeFile(path.join(imageSourceDir, `${IMG_3}.jpg`), jpg);
+
+    await buildSite({ root, assetRoot: PROJECT_ROOT, env: fullEnv });
+    const dist = path.join(root, 'dist');
+    assert.deepEqual(await readFile(path.join(dist, 'images', `${IMG_1}.png`)), png);
+    assert.deepEqual(await readFile(path.join(dist, 'images', `${IMG_3}.jpg`)), jpg);
+
+    const pageA = await readFile(path.join(dist, 'posts', SLUG_A, 'index.html'), 'utf8');
+    assert.ok(pageA.includes(`<meta property="og:image" content="https://example.com/blog/images/${IMG_1}.png">`));
+    assert.ok(pageA.includes(`src="../../images/${IMG_1}.png"`));
+    assert.ok(pageA.includes(`data-full="../../images/${IMG_1}.png"`));
+    assert.ok(pageA.includes(`data-fallback="https://arweave.net/${IMG_1}"`));
+    assert.ok(pageA.includes(`src="../../images/${IMG_3}.jpg"`));
+    assert.ok(pageA.includes(`data-full="../../images/${IMG_3}.jpg"`));
+    assert.ok(!pageA.includes(`https://cdn.bodhi.wtf/${IMG_1}`));
+    assert.ok(!pageA.includes(`https://cdn.bodhi.wtf/${IMG_3}`));
+  });
+});

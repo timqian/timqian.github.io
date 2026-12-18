@@ -16,10 +16,11 @@ GitHub Action 会自动定时同步你在 Bodhi 上发表的内容到这个 repo
 
 - 定时（默认每 6 小时）读取 `TOKEN` 对应代币下的 Bodhi actions，按 `AUTHORS` 过滤出你的文章
 - 把正文、配图、引用等信息同步成带 front matter 的 Markdown，保存到 `content/posts/` 并提交回仓库（内容是公开的，也方便离线重建）
+- 把文章里用到的配图下载到 `content/images/` 一起提交回仓库，构建时随站点一起发布，不依赖 Bodhi CDN 也能正常显示（下载失败时暂用远端地址并自动重试）
 - 生成静态博客并部署到 GitHub Pages：
   - 首页文章列表（日期 + 标题，支持标题/日期搜索，按 `/` 聚焦搜索框）
   - 可选 About 页入口：通过 `ABOUT_POST` 把某一篇文章固定在右上角 RSS 左边
-  - 文章页（Markdown + GFM 表格/任务列表/删除线、代码高亮与复制按钮、图片 CDN + Arweave 兜底、点击查看大图、引用卡片）
+  - 文章页（Markdown + GFM 表格/任务列表/删除线、代码高亮与复制按钮、仓库内配图 + CDN/Arweave 兜底、点击查看大图、引用卡片）
   - 自动/手动浅色与深色主题（暖纸色与少量琥珀色点缀；左上角 logo 可通过 `SITE_LOGO` 配置）
   - `feed.xml`（Atom）、`sitemap.xml`、`robots.txt`、`404.html`、自适应手机
   - 站内链接均为相对路径，直接兼容 `https://<用户名>.github.io/<仓库名>/` 这类项目子路径
@@ -91,7 +92,7 @@ npm test         # 运行单元与集成测试
 ## 同步与排版规则
 
 - **数据来源**：分页读取 `GET /tokens/{token}/actions?sort=new&start=&limit=100`，按 `creator` 过滤 `AUTHORS`，再逐个读取 `GET /tokens/{token}/actions/{actionKey}` 补全正文、`images`、`quote`、`refs`。
-- **增量与兜底**：action 内容不可变，仓库里已有且 `uri` 一致的文章（包括只有图片的 action）不会重复请求详情；详情里正文为空时会按官方逻辑回退读取 `https://arweave.net/{id}`；单篇暂时取不到正文会跳过（已有旧内容的保留旧内容），下次同步自动重试。
+- **增量与兜底**：action 内容不可变，仓库里已有且 `uri` 一致的文章（包括只有图片的 action）不会重复请求详情；详情里正文为空时会按官方逻辑回退读取 `https://arweave.net/{id}`；单篇暂时取不到正文会跳过（已有旧内容的保留旧内容），下次同步自动重试；已在本地的配图不会重复下载，缺失的配图每次同步都会重试补齐。
 - **清理**：当 `TOKEN` / `AUTHORS` 变化后，不再属于当前范围的已同步文章会从 `content/posts/` 移除；没有 `actionKey` 的手写 Markdown 不会被删除。
 - **标题提取**：
   - 正文以 Markdown 标题（`# 标题` 或 Setext 标题）开头：取标题并从正文中移除；
@@ -99,7 +100,7 @@ npm test         # 运行单元与集成测试
   - 首行较长：优先取第一句，否则截断成约 48 字的标题作为摘要，正文保持完整；
   - 只有图片、没有文字的文章：标题为 `未命名 · YYYY-MM-DD`。
 - **slug**：`YYYY-MM-DD`（UTC 日期），同一天发布多篇时依次为 `YYYY-MM-DD-2`、`YYYY-MM-DD-3`；文章地址为 `posts/<slug>/`。
-- **图片**：正文中的 `ar://<id>` 与 action 的 `images` 使用 `https://cdn.bodhi.wtf/<id>?optimizer=image&width=…`，加载失败时自动回退到 `https://arweave.net/<id>`；正文里没出现过的配图会以图集展示。
+- **图片**：同步时把正文中的 `ar://<id>` 与 action 的 `images` 下载到 `content/images/<id>.<ext>`（优先 `https://cdn.bodhi.wtf/<id>?optimizer=image&width=2048`，失败时回退到 `https://arweave.net/<id>`），随仓库一起提交；构建时复制到 `dist/images/` 并以相对路径展示，Bodhi 网站或 CDN 不可用也不影响阅读。尚未下载成功的图片或旧内容会回退到 CDN + Arweave 地址；不再被任何文章引用的本地图片会在同步时清理。正文里没出现过的配图会以图集展示。
 - **引用**：默认不同步/显示引用他人内容的 action；设置 `SHOW_QUOTES=true` 后会在文末显示引用卡片，并链接回 Bodhi 原 action。
 
 ## 项目结构
@@ -113,6 +114,7 @@ assets/
   favicon.svg                Bodhi 分形树 favicon（左上角 logo 通过 SITE_LOGO 配置）
 content/
   posts/*.md                 同步生成的文章（front matter + 正文）
+  images/                    同步下载到仓库的文章配图
   site.json                  token 名称与作者显示名缓存
 src/
   api.js                     fetch 重试与超时
@@ -120,6 +122,7 @@ src/
   config.js                  .env 解析与校验
   content.js                 文章 front matter 读写
   env.js                     .env 与进程环境变量合并
+  images.js                  配图下载、格式识别、本地索引与清理
   markdown.js                markdown-it + GFM + 代码高亮 + 图片/链接规则
   normalize.js               标题提取、引用/图片整理
   sync.js                    同步逻辑

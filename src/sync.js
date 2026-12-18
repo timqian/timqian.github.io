@@ -4,6 +4,7 @@ import { loadConfig, assertSyncConfig, isIgnoredPost, isQuoteOfOtherPerson } fro
 import { fetchJson } from './api.js';
 import { createMarkdown, isValidImageId } from './markdown.js';
 import { actionKeyToSlugPart, buildPost, emptyNameMap, lookupName, mergeNames } from './normalize.js';
+import { collectPostImageIds, ensureLocalImages, pruneUnusedImages } from './images.js';
 import {
   readPosts,
   postsDir,
@@ -173,7 +174,18 @@ export async function sync({ root = process.cwd(), env = process.env, fetchImpl,
     }${ignoredCount > 0 ? `，忽略 ${ignoredCount} 条` : ''}`,
   );
 
-  const stats = { added: 0, updated: 0, unchanged: 0, removed: 0, reused: 0, ignored: ignoredCount, skipped: [] };
+  const stats = {
+    added: 0,
+    updated: 0,
+    unchanged: 0,
+    removed: 0,
+    reused: 0,
+    ignored: ignoredCount,
+    skipped: [],
+    imagesDownloaded: 0,
+    imagesRemoved: 0,
+    imagesFailed: [],
+  };
   const desiredKeys = new Set();
 
   async function resolveAction(action, existing) {
@@ -302,6 +314,24 @@ export async function sync({ root = process.cwd(), env = process.env, fetchImpl,
     usedSlugs.add(candidate);
   }
 
+  // Mirror every referenced image into the repo, including images from posts
+  // that were reused without fetching their detail again.
+  const referencedImages = new Set();
+  for (const result of results) {
+    if (!result.post) continue;
+    for (const id of collectPostImageIds(result.post)) referencedImages.add(id);
+  }
+  const imageStats = await ensureLocalImages({
+    root,
+    config,
+    ids: [...referencedImages],
+    fetchImpl,
+    log,
+    concurrency: DETAIL_CONCURRENCY,
+  });
+  stats.imagesDownloaded = imageStats.downloaded;
+  stats.imagesFailed = imageStats.failed;
+
   for (const result of results) {
     if (result.ignored) {
       stats.ignored += 1;
@@ -347,6 +377,19 @@ export async function sync({ root = process.cwd(), env = process.env, fetchImpl,
     if (existing.file) await fs.rm(path.join(dir, existing.file), { force: true });
     stats.removed += 1;
     log(`  - 移除 ${existing.file || existing.slug}（${existing.actionKey}）`);
+  }
+
+  // Drop mirrored images that are no longer referenced by any post on disk
+  // (including hand-written Markdown posts that may reference local images).
+  const remainingPosts = await readPosts(root);
+  const keptImages = new Set();
+  for (const post of remainingPosts) {
+    for (const id of collectPostImageIds(post)) keptImages.add(id);
+  }
+  const removedImages = await pruneUnusedImages(root, keptImages);
+  stats.imagesRemoved = removedImages.length;
+  for (const file of removedImages) {
+    log(`  - 移除图片 ${file}`);
   }
 
   const previousMeta = await readSiteMeta(root);

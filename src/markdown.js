@@ -6,6 +6,7 @@ import { escapeHtml } from './utils.js';
 export const IMAGE_WIDTH = 1240;
 export const IMAGE_LARGE_WIDTH = 2048;
 export const IMAGE_ID_RE = /^[A-Za-z0-9_-]{43}$/;
+export const ARWEAVE_GATEWAY = 'https://arweave.net';
 
 export function isValidImageId(value) {
   return typeof value === 'string' && IMAGE_ID_RE.test(value);
@@ -16,7 +17,27 @@ export function cdnImageUrl(cdnBase, id, width = IMAGE_WIDTH) {
 }
 
 export function arweaveUrl(id) {
-  return `https://arweave.net/${id}`;
+  return `${ARWEAVE_GATEWAY}/${id}`;
+}
+
+/**
+ * Extract a Bodhi/Arweave image id from an ar:// URI or a CDN/gateway URL.
+ */
+export function imageIdFromSrc(rawSrc, cdnBase = 'https://cdn.bodhi.wtf') {
+  const value = String(rawSrc ?? '').trim();
+  const arMatch = /^ar:\/\/([A-Za-z0-9_-]{43})$/i.exec(value);
+  if (arMatch) return arMatch[1];
+  const prefixes = [
+    `${String(cdnBase).replace(/\/+$/, '')}/`,
+    'https://cdn.bodhi.wtf/',
+    `${ARWEAVE_GATEWAY}/`,
+  ];
+  for (const prefix of prefixes) {
+    if (!value.startsWith(prefix)) continue;
+    const id = value.slice(prefix.length).split(/[/?#]/)[0];
+    if (isValidImageId(id)) return id;
+  }
+  return '';
 }
 
 export function safeHref(value) {
@@ -94,7 +115,12 @@ function imgTag({ src, alt, full, fallback, zoomable }) {
 /**
  * Create a markdown renderer + plain-text helpers sharing the same parser.
  */
-export function createMarkdown({ cdnBase = 'https://cdn.bodhi.wtf' } = {}) {
+export function createMarkdown({ cdnBase = 'https://cdn.bodhi.wtf', localImages = null, imagePrefix = '' } = {}) {
+  const localImageFile = (id) => {
+    if (!id || !localImages) return '';
+    if (typeof localImages.get === 'function') return localImages.get(id) || '';
+    return localImages[id] || '';
+  };
   const md = new MarkdownIt({
     html: false,
     linkify: true,
@@ -127,19 +153,29 @@ export function createMarkdown({ cdnBase = 'https://cdn.bodhi.wtf' } = {}) {
     const token = tokens[idx];
     const rawSrc = token.attrGet('src') || '';
     const alt = self.renderInlineAsText(token.children || [], options, env) || '';
-    const arMatch = /^ar:\/\/([A-Za-z0-9_-]{43})$/i.exec(rawSrc);
-    if (arMatch) {
-      const id = arMatch[1];
+    const imageId = imageIdFromSrc(rawSrc, cdnBase);
+    const localFile = localImageFile(imageId);
+    if (localFile) {
+      const localSrc = `${imagePrefix}images/${localFile}`;
       return imgTag({
-        src: cdnImageUrl(cdnBase, id, IMAGE_WIDTH),
-        full: cdnImageUrl(cdnBase, id, IMAGE_LARGE_WIDTH),
-        fallback: arweaveUrl(id),
+        src: localSrc,
+        full: localSrc,
+        fallback: arweaveUrl(imageId),
+        alt,
+        zoomable: true,
+      });
+    }
+    if (imageId && /^ar:\/\//i.test(rawSrc)) {
+      return imgTag({
+        src: cdnImageUrl(cdnBase, imageId, IMAGE_WIDTH),
+        full: cdnImageUrl(cdnBase, imageId, IMAGE_LARGE_WIDTH),
+        fallback: arweaveUrl(imageId),
         alt,
         zoomable: true,
       });
     }
     if (/^ar:\/\//i.test(rawSrc)) {
-      return imgTag({ src: `https://arweave.net/${rawSrc.slice(5).replace(/^\/+/, '')}`, alt, zoomable: true });
+      return imgTag({ src: `${ARWEAVE_GATEWAY}/${rawSrc.slice(5).replace(/^\/+/, '')}`, alt, zoomable: true });
     }
     return imgTag({ src: rawSrc, alt, zoomable: true });
   };
