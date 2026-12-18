@@ -30,6 +30,39 @@ function normalizeCname(raw) {
  * Parse AUTHORS. Accepts comma / whitespace separated addresses, or the
  * special value "all" / "*" to sync every author of the token.
  */
+export function parseIgnoreList(raw) {
+  const text = clean(raw);
+  if (!text) return [];
+  const seen = new Set();
+  const list = [];
+  for (const part of text.split(/[\s,;，；]+/)) {
+    const value = part.trim();
+    if (!value) continue;
+    const key = value.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    list.push(value);
+  }
+  return list;
+}
+
+export function isIgnoredPost(ignoreSet, post) {
+  if (!ignoreSet || ignoreSet.size === 0) return false;
+  return [post?.actionKey, post?.slug, post?.uri].some((value) => {
+    if (!value) return false;
+    return ignoreSet.has(String(value).trim().toLowerCase());
+  });
+}
+
+export function isQuoteOfOtherPerson(quote, author) {
+  if (!quote || typeof quote !== 'object') return false;
+  const hasQuote = Boolean(String(quote.actionKey ?? '').trim() || String(quote.excerpt ?? '').trim());
+  if (!hasQuote) return false;
+  const quoteCreator = String(quote.creator ?? '').trim().toLowerCase();
+  const authorKey = String(author ?? '').trim().toLowerCase();
+  return quoteCreator !== authorKey;
+}
+
 export function parseAuthors(raw) {
   const text = clean(raw);
   const problems = [];
@@ -119,6 +152,19 @@ export function loadConfig(env = process.env, root = process.cwd()) {
     problems.push(`SITE_URL 必须是 http(s) 地址：${explicitSiteUrl}`);
   }
 
+  const siteLogo = clean(env.SITE_LOGO);
+  if (siteLogo && !/^https?:\/\//i.test(siteLogo)) {
+    const rel = siteLogo.replace(/^\.\//, '').replace(/^\/+/, '');
+    if (!/^assets\/.+/.test(rel) || rel.includes('\\') || rel.split('/').includes('..')) {
+      problems.push(`SITE_LOGO 必须是 http(s) 地址或 assets/ 下的文件路径：${siteLogo}`);
+    }
+  }
+
+  const siteLinkColor = clean(env.SITE_LINK_COLOR || env.LINK_COLOR);
+  if (siteLinkColor && !/^#(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(siteLinkColor)) {
+    problems.push(`SITE_LINK_COLOR 必须是十六进制颜色（如 #61b04b）：${siteLinkColor}`);
+  }
+
   return {
     root: path.resolve(root),
     token,
@@ -130,6 +176,10 @@ export function loadConfig(env = process.env, root = process.cwd()) {
     siteTitle: clean(env.SITE_TITLE),
     siteDescription: clean(env.SITE_DESCRIPTION),
     siteAuthor: clean(env.SITE_AUTHOR),
+    siteLogo,
+    siteLinkColor,
+    ignoredPosts: parseIgnoreList(env.IGNORE_POSTS || env.IGNORED_POSTS),
+    showQuotes: /^(1|true|yes|on)$/i.test(clean(env.SHOW_QUOTES || env.INCLUDE_QUOTES)),
     siteLang: clean(env.SITE_LANG) || 'zh-CN',
     siteUrl: explicitSiteUrl && !/^https?:\/\//i.test(explicitSiteUrl) ? '' : deriveSiteUrl(env, cname),
     repoUrl: deriveRepoUrl(env),

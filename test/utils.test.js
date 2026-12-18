@@ -8,7 +8,6 @@ import {
   isAddress,
   mapLimit,
   normalizeNewlines,
-  readingMinutes,
   shortAddress,
   truncateText,
   uniqueBy,
@@ -46,14 +45,6 @@ test('formatDate uses the requested time zone; formatUtcDate stays UTC', () => {
 test('assertTimeZone validates IANA names', () => {
   assert.doesNotThrow(() => assertTimeZone('Asia/Shanghai'));
   assert.throws(() => assertTimeZone('Mars/Olympus'), /无效的时区/);
-});
-
-test('readingMinutes counts CJK characters and latin words, rounding up with min 1', () => {
-  assert.equal(readingMinutes(''), 1);
-  assert.equal(readingMinutes('hello world'), 1);
-  assert.equal(readingMinutes('字'.repeat(351)), 2);
-  assert.equal(readingMinutes('字'.repeat(350)), 1);
-  assert.equal(readingMinutes(Array.from({ length: 201 }, () => 'word').join(' ')), 2);
 });
 
 test('isAddress / shortAddress', () => {

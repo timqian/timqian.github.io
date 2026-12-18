@@ -46,6 +46,10 @@ jobs:
           AUTHORS: ${{ vars.AUTHORS }}
           SITE_TITLE: ${{ vars.SITE_TITLE }}
           SITE_DESCRIPTION: ${{ vars.SITE_DESCRIPTION }}
+          SITE_LOGO: ${{ vars.SITE_LOGO }}
+          SITE_LINK_COLOR: ${{ vars.SITE_LINK_COLOR }}
+          IGNORE_POSTS: ${{ vars.IGNORE_POSTS }}
+          SHOW_QUOTES: ${{ vars.SHOW_QUOTES }}
           SITE_AUTHOR: ${{ vars.SITE_AUTHOR }}
           SITE_URL: ${{ vars.SITE_URL }}
           CNAME: ${{ vars.CNAME }}
@@ -72,6 +76,10 @@ jobs:
           AUTHORS: ${{ vars.AUTHORS }}
           SITE_TITLE: ${{ vars.SITE_TITLE }}
           SITE_DESCRIPTION: ${{ vars.SITE_DESCRIPTION }}
+          SITE_LOGO: ${{ vars.SITE_LOGO }}
+          SITE_LINK_COLOR: ${{ vars.SITE_LINK_COLOR }}
+          IGNORE_POSTS: ${{ vars.IGNORE_POSTS }}
+          SHOW_QUOTES: ${{ vars.SHOW_QUOTES }}
           SITE_AUTHOR: ${{ vars.SITE_AUTHOR }}
           SITE_URL: ${{ vars.SITE_URL }}
           CNAME: ${{ vars.CNAME }}

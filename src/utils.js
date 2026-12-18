@@ -86,15 +86,6 @@ export function formatUtcDate(value) {
   return toDate(value).toISOString().slice(0, 10);
 }
 
-/** Count CJK characters and Latin words to estimate reading time (minutes). */
-export function readingMinutes(text) {
-  const cjk = text.match(/[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af\uf900-\ufaff]/g) ?? [];
-  const rest = text.replace(/[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af\uf900-\ufaff]/g, ' ');
-  const words = rest.match(/[A-Za-z0-9_]+(?:['’-][A-Za-z0-9_]+)*/g) ?? [];
-  const minutes = cjk.length / 350 + words.length / 200;
-  return Math.max(1, Math.ceil(minutes));
-}
-
 export function uniqueBy(items, keyFn) {
   const seen = new Set();
   const result = [];

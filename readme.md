@@ -19,7 +19,7 @@ GitHub Action 会自动定时同步你在 Bodhi 上发表的内容到这个 repo
 - 生成静态博客并部署到 GitHub Pages：
   - 首页文章列表（日期 + 标题，支持标题/日期搜索，按 `/` 聚焦搜索框）
   - 文章页（Markdown + GFM 表格/任务列表/删除线、代码高亮与复制按钮、图片 CDN + Arweave 兜底、点击查看大图、引用卡片）
-  - 自动/手动浅色与深色主题（暖纸色 + Bodhi 分形树 logo 与少量琥珀色点缀）
+  - 自动/手动浅色与深色主题（暖纸色与少量琥珀色点缀；左上角 logo 可通过 `SITE_LOGO` 配置）
   - `feed.xml`（Atom）、`sitemap.xml`、`robots.txt`、`404.html`、自适应手机
   - 站内链接均为相对路径，直接兼容 `https://<用户名>.github.io/<仓库名>/` 这类项目子路径
 
@@ -52,7 +52,11 @@ GitHub Action 会自动定时同步你在 Bodhi 上发表的内容到这个 repo
 | `TOKEN` | 是 | Bodhi token 地址（`0x` 开头的 40 位十六进制地址） |
 | `AUTHORS` | 是 | 要同步的作者钱包地址，多个用英文逗号分隔；填 `all` 同步该 token 下所有作者 |
 | `SITE_TITLE` | 否 | 站点标题，默认使用 token 的名称（例如 `Bodhi`），取不到时用 `Bodhi Blog` |
-| `SITE_DESCRIPTION` | 否 | 站点副标题 / 简介，同时用于 SEO 与 RSS |
+| `SITE_DESCRIPTION` | 否 | 站点副标题 / 简介，同时用于 SEO 与 RSS；配置后显示在首页标题下方 |
+| `SITE_LOGO` | 否 | 左上角 logo，支持 `https://...` 图片地址或 `assets/` 下的文件路径（如 `assets/logo.svg`）；留空则不显示 |
+| `SITE_LINK_COLOR` | 否 | 链接颜色（也兼容 `LINK_COLOR`），十六进制颜色值，在 `.env` 中写成 `SITE_LINK_COLOR="#61b04b"`；留空使用默认配色 |
+| `IGNORE_POSTS` | 否 | 忽略某些文章，填 actionKey（如 `v2-2`）、slug（如 `2026-12-18-2`）或 `ar://` URI，多个用逗号分隔；同步时会跳过并移除已同步的对应文章（也兼容 `IGNORED_POSTS`） |
+| `SHOW_QUOTES` | 否 | 是否显示引用他人内容的 action，默认 `false`（不显示/不同步）；设为 `true` 会显示引用卡片（也兼容 `INCLUDE_QUOTES`） |
 | `SITE_AUTHOR` | 否 | 站点作者名，默认使用 `AUTHORS` 对应的显示名 |
 | `TIMEZONE` | 否 | 列表与文章页显示日期用的 IANA 时区，默认 `Asia/Shanghai` |
 | `SITE_LANG` | 否 | 页面 `lang` 属性，默认 `zh-CN` |
@@ -92,9 +96,9 @@ npm test         # 运行单元与集成测试
   - 首行是普通短句（≤ 48 字）：作为标题并从正文中移除，行尾冒号会去掉；
   - 首行较长：优先取第一句，否则截断成约 48 字的标题作为摘要，正文保持完整；
   - 只有图片、没有文字的文章：标题为 `未命名 · YYYY-MM-DD`。
-- **slug**：`YYYY-MM-DD-<actionKey>`（UTC 日期），文章地址为 `posts/<slug>/`。
+- **slug**：`YYYY-MM-DD`（UTC 日期），同一天发布多篇时依次为 `YYYY-MM-DD-2`、`YYYY-MM-DD-3`；文章地址为 `posts/<slug>/`。
 - **图片**：正文中的 `ar://<id>` 与 action 的 `images` 使用 `https://cdn.bodhi.wtf/<id>?optimizer=image&width=…`，加载失败时自动回退到 `https://arweave.net/<id>`；正文里没出现过的配图会以图集展示。
-- **引用**：带 `quote` 的 action 会在文末显示引用卡片，并链接回 Bodhi 原 action。
+- **引用**：默认不同步/显示引用他人内容的 action；设置 `SHOW_QUOTES=true` 后会在文末显示引用卡片，并链接回 Bodhi 原 action。
 
 ## 项目结构
 
@@ -104,7 +108,7 @@ npm test         # 运行单元与集成测试
 assets/
   style.css                  站点样式（浅色/深色主题变量）
   app.js                     主题切换、搜索、灯箱、代码复制、图片兜底
-  favicon.svg                Bodhi 分形树 logo / favicon
+  favicon.svg                Bodhi 分形树 favicon（左上角 logo 通过 SITE_LOGO 配置）
 content/
   posts/*.md                 同步生成的文章（front matter + 正文）
   site.json                  token 名称与作者显示名缓存

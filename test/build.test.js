@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { buildSite, contentHash, makeInlineLogo } from '../src/build.js';
+import { buildSite, contentHash } from '../src/build.js';
 import { serializePost } from '../src/content.js';
 import { IMG_1, IMG_2, IMG_3, AUTHOR_A, AUTHOR_B, TOKEN, PROJECT_ROOT, withTempDir } from '../test-support/helpers.js';
 
@@ -86,8 +86,12 @@ const fullEnv = {
   AUTHORS: AUTHOR_A,
   SITE_TITLE: '我的博客',
   SITE_DESCRIPTION: '描述 <test> & more',
+  SITE_LOGO: 'https://example.com/logo.png',
+  SITE_LINK_COLOR: '#61b04b',
+  SHOW_QUOTES: 'true',
   SITE_URL: 'https://example.com/blog',
   CNAME: 'blog.example.com',
+  SITE_REPO: 'https://github.com/example/blog',
 };
 
 test('buildSite renders pages, feed, sitemap, robots, CNAME and assets from content/', async () => {
@@ -124,16 +128,29 @@ test('buildSite renders pages, feed, sitemap, robots, CNAME and assets from cont
     assert.ok(index.includes('href="./feed.xml"'));
     assert.ok(index.includes('href="./assets/style.css?v='));
     assert.ok(index.includes(`src="./assets/app.js?v=${contentHash(await readFile(path.join(PROJECT_ROOT, 'assets/app.js'), 'utf8'))}"`));
-    assert.ok(index.includes('class="brand-mark"'));
+    assert.ok(index.includes('<img class="brand-mark" src="https://example.com/logo.png" alt="" decoding="async">'));
+    assert.ok(index.includes('<style>:root{--link-color:#61b04b;--link-hover:#61b04b;}</style>'));
     assert.ok(index.includes('data-theme-toggle'));
     assert.ok(index.includes('描述 &lt;test&gt; &amp; more'));
+    assert.ok(index.includes('<p class="site-tagline">描述 &lt;test&gt; &amp; more</p>'));
     assert.ok(index.includes(`href="posts/${SLUG_A}/"`));
     assert.ok(index.includes(`href="posts/${SLUG_B}/"`));
     assert.ok(index.includes('2026-12-16'));
     assert.ok(index.includes('2026-06-29'), 'date should be formatted in Asia/Shanghai');
     assert.ok(index.includes('把代币 &amp; 付给 &lt;让它更值钱&gt; 的人'));
+    assert.match(
+      index,
+      new RegExp(
+        `<li class="post-item"><a class="post-link" href="posts/${SLUG_A}/">[^<]+</a><time class="post-date" datetime="2026-12-16T06:05:47\\.000Z">2026-12-16</time></li>`,
+      ),
+      'date should render below the post title',
+    );
+    assert.ok(
+      index.includes(
+        `<p class="footer-powered">Powered by <a href="https://github.com/example/blog" target="_blank" rel="noopener">BB</a> &amp; <a href="https://bodhi.wtf/token/${TOKEN}" target="_blank" rel="noopener">Bodhi</a></p>`,
+      ),
+    );
     assert.ok(!index.includes('data-search'), 'search box appears once there are at least 8 posts');
-    assert.ok(index.includes('共 2 篇'));
     assert.ok(!index.includes('href="/'), 'home links must stay relative');
 
     // Post A
@@ -144,8 +161,13 @@ test('buildSite renders pages, feed, sitemap, robots, CNAME and assets from cont
     assert.ok(pageA.includes('href="../../assets/style.css?v='));
     assert.ok(pageA.includes(`src="../../assets/app.js?v=`));
     assert.ok(pageA.includes('href="../../feed.xml"'));
-    assert.ok(pageA.includes('<span class="post-author">Luyao</span>'));
-    assert.ok(pageA.includes('约 1 分钟'));
+    assert.ok(!pageA.includes('post-author'));
+    assert.ok(!pageA.includes('约 1 分钟'));
+    assert.match(
+      pageA,
+      /<header class="post-header">\s*<h1 class="post-title">[^<]*<\/h1>\s*<time class="post-date" datetime="2026-12-16T06:05:47\.000Z">2026-12-16<\/time>\s*<\/header>/,
+      'post date should render below the title',
+    );
     assert.ok(pageA.includes('class="heading-anchor"'), 'heading anchors should be rendered');
     assert.ok(pageA.includes('<div class="table-wrap">') === false);
     assert.ok(pageA.includes('&lt;script&gt;alert(1)&lt;/script&gt;'));
@@ -159,15 +181,15 @@ test('buildSite renders pages, feed, sitemap, robots, CNAME and assets from cont
     assert.ok(pageA.includes('class="quote-card"'));
     assert.ok(pageA.includes('被引用 &lt;b&gt;内容&lt;/b&gt; &amp; 更多'));
     assert.ok(pageA.includes(`href="https://bodhi.wtf/token/${TOKEN}/v2-47"`));
-    assert.ok(pageA.includes('在 Bodhi 查看原文'));
-    assert.ok(pageA.includes('<a href="../../">← 全部文章</a>'));
+    assert.ok(!pageA.includes('在 Bodhi 查看原文'));
+    assert.ok(!pageA.includes('← 全部文章'));
+    assert.ok(!pageA.includes('post-footer'));
     assert.ok(pageA.includes('<pre class="code-block" tabindex="0" data-lang="js">'));
     assert.ok(pageA.includes('hljs-'));
     assert.ok(pageA.includes('<dialog class="lightbox" id="lightbox"'));
 
-    // Post B: author falls back to a short address, table + task list, no quote/gallery
-    assert.ok(pageB.includes('<span class="post-author">0x6661…3F6E</span>'));
-    assert.ok(pageB.includes('<time datetime="2026-06-28T18:00:00.000Z">2026-06-29</time>'));
+    // Post B: title + date, table + task list, no quote/gallery
+    assert.ok(pageB.includes('<time class="post-date" datetime="2026-06-28T18:00:00.000Z">2026-06-29</time>'));
     assert.ok(pageB.includes('<div class="table-wrap"><table>'));
     assert.ok(pageB.includes('type="checkbox"'));
     assert.ok(pageB.includes('class="task-list-item enabled"'));
@@ -218,8 +240,13 @@ test('buildSite works without any sync configuration and with empty content', as
 
     const index = await file('index.html');
     assert.ok(index.includes('还没有文章。'));
+    assert.ok(!index.includes('class="brand-mark"'));
+    assert.ok(!index.includes('--link-color:'));
+    assert.ok(!index.includes('class="site-tagline"'));
     assert.ok(!index.includes('data-search'));
     assert.ok(!index.includes('<link rel="canonical"'));
+    assert.ok(index.includes('<p class="footer-powered">Powered by <a href="https://github.com/timqian/bb"'));
+    assert.ok(index.includes('>Bodhi</a></p>'));
 
     const notFound = await file('404.html');
     assert.ok(notFound.includes('href="/"'));
@@ -260,7 +287,6 @@ test('buildSite renders the search box when there are at least 8 posts', async (
     assert.ok(index.includes('data-search'));
     assert.ok(index.includes('data-post-list'));
     assert.ok(index.includes('data-post-empty'));
-    assert.ok(index.includes('共 8 篇'));
     assert.ok(index.includes('placeholder="搜索标题…"'));
   });
 });
@@ -297,12 +323,59 @@ test('buildSite rejects duplicate slugs with a clear error', async () => {
   });
 });
 
-test('makeInlineLogo turns the Bodhi favicon tree into a currentColor mark', async () => {
-  const favicon = await readFile(path.join(PROJECT_ROOT, 'assets', 'favicon.svg'), 'utf8');
-  const logo = makeInlineLogo(favicon);
-  assert.match(logo, /^<svg class="brand-mark" xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 1600 1600"/);
-  assert.ok(logo.includes('stroke="currentColor"'));
-  assert.ok(logo.includes('</g></svg>'));
-  assert.ok(logo.length > 100);
-  assert.ok(!/<script/i.test(logo));
+test('buildSite copies a local SITE_LOGO from assets/ and resolves it relative to each page', async () => {
+  await withTempDir(async (root) => {
+    await seedProject(root);
+    await mkdir(path.join(root, 'assets'), { recursive: true });
+    const logoSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4"/></svg>';
+    await writeFile(path.join(root, 'assets', 'custom-logo.svg'), logoSvg);
+    await buildSite({ root, assetRoot: PROJECT_ROOT, env: { ...fullEnv, SITE_LOGO: 'assets/custom-logo.svg' } });
+    const dist = path.join(root, 'dist');
+    const index = await readFile(path.join(dist, 'index.html'), 'utf8');
+    const post = await readFile(path.join(dist, 'posts', SLUG_A, 'index.html'), 'utf8');
+    assert.ok(index.includes('<img class="brand-mark" src="./assets/custom-logo.svg" alt="" decoding="async">'));
+    assert.ok(post.includes('<img class="brand-mark" src="../../assets/custom-logo.svg" alt="" decoding="async">'));
+    assert.equal(await readFile(path.join(dist, 'assets', 'custom-logo.svg'), 'utf8'), logoSvg);
+  });
 });
+
+test('buildSite skips posts matching IGNORE_POSTS', async () => {
+  await withTempDir(async (root) => {
+    await seedProject(root);
+    const result = await buildSite({
+      root,
+      assetRoot: PROJECT_ROOT,
+      env: { ...fullEnv, IGNORE_POSTS: postA.actionKey },
+    });
+    assert.equal(result.posts, 1);
+    const dist = path.join(root, 'dist');
+    const index = await readFile(path.join(dist, 'index.html'), 'utf8');
+    const feed = await readFile(path.join(dist, 'feed.xml'), 'utf8');
+    assert.ok(!index.includes(`href="posts/${SLUG_A}/"`));
+    assert.ok(index.includes(`href="posts/${SLUG_B}/"`));
+    assert.ok(!existsSync(path.join(dist, 'posts', SLUG_A, 'index.html')));
+    assert.ok(existsSync(path.join(dist, 'posts', SLUG_B, 'index.html')));
+    assert.equal(feed.match(/<entry>/g)?.length, 1);
+  });
+});
+
+test('buildSite hides quote-of-others posts by default unless SHOW_QUOTES is enabled', async () => {
+  await withTempDir(async (root) => {
+    await seedProject(root);
+    const { SHOW_QUOTES, ...envWithoutQuotes } = fullEnv;
+    const hidden = await buildSite({ root, assetRoot: PROJECT_ROOT, env: envWithoutQuotes });
+    assert.equal(hidden.posts, 1);
+    const dist = path.join(root, 'dist');
+    const index = await readFile(path.join(dist, 'index.html'), 'utf8');
+    assert.ok(!index.includes(`href="posts/${SLUG_A}/"`));
+    assert.ok(index.includes(`href="posts/${SLUG_B}/"`));
+    assert.ok(!existsSync(path.join(dist, 'posts', SLUG_A, 'index.html')));
+
+    const shown = await buildSite({ root, assetRoot: PROJECT_ROOT, env: fullEnv });
+    assert.equal(shown.posts, 2);
+    const shownIndex = await readFile(path.join(path.join(root, 'dist'), 'index.html'), 'utf8');
+    assert.ok(shownIndex.includes(`href="posts/${SLUG_A}/"`));
+  });
+});
+
+

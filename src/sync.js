@@ -1,9 +1,9 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
-import { loadConfig, assertSyncConfig } from './config.js';
+import { loadConfig, assertSyncConfig, isIgnoredPost, isQuoteOfOtherPerson } from './config.js';
 import { fetchJson } from './api.js';
 import { createMarkdown, isValidImageId } from './markdown.js';
-import { buildPost, emptyNameMap, lookupName, mergeNames } from './normalize.js';
+import { actionKeyToSlugPart, buildPost, emptyNameMap, lookupName, mergeNames } from './normalize.js';
 import {
   readPosts,
   postsDir,
@@ -12,7 +12,7 @@ import {
   readSiteMeta,
   writeSiteMeta,
 } from './content.js';
-import { mapLimit, normalizeNewlines, truncateText } from './utils.js';
+import { formatUtcDate, mapLimit, normalizeNewlines, truncateText } from './utils.js';
 
 export const LIST_PAGE_SIZE = 100;
 export const MAX_LIST_PAGES = 500;
@@ -141,16 +141,40 @@ export async function sync({ root = process.cwd(), env = process.env, fetchImpl,
   const tokenInfo = await fetchTokenInfo(config, { fetchImpl });
 
   const allowed = config.authorsAll ? null : new Set(config.authors.map((author) => author.toLowerCase()));
-  const selected = allowed ? items.filter((item) => allowed.has(String(item.creator || '').toLowerCase())) : items;
+  const ignoreSet = new Set(config.ignoredPosts.map((value) => value.toLowerCase()));
+  const byAuthor = allowed ? items.filter((item) => allowed.has(String(item.creator || '').toLowerCase())) : items;
+  const selected = byAuthor.filter((item) => {
+    const key = String(item.actionKey || '').trim();
+    const existing = existingByKey.get(key);
+    if (
+      isIgnoredPost(ignoreSet, {
+        actionKey: key,
+        uri: item.uri,
+        slug: existing?.slug,
+      })
+    ) {
+      return false;
+    }
+    if (!config.showQuotes) {
+      const author = item.creator ?? existing?.author;
+      if (
+        isQuoteOfOtherPerson(item.quote, author) ||
+        isQuoteOfOtherPerson(existing?.quote, existing?.author ?? author)
+      ) {
+        return false;
+      }
+    }
+    return true;
+  });
+  const ignoredCount = byAuthor.length - selected.length;
   log(
-    `  共 ${items.length} 条 actions，按 AUTHORS 筛选出 ${selected.length} 条${
+    `  共 ${items.length} 条 actions，按 AUTHORS 筛选出 ${byAuthor.length} 条${
       config.authorsAll ? '（全部作者）' : ''
-    }`,
+    }${ignoredCount > 0 ? `，忽略 ${ignoredCount} 条` : ''}`,
   );
 
-  const stats = { added: 0, updated: 0, unchanged: 0, removed: 0, reused: 0, skipped: [] };
+  const stats = { added: 0, updated: 0, unchanged: 0, removed: 0, reused: 0, ignored: ignoredCount, skipped: [] };
   const desiredKeys = new Set();
-  const changedSlugs = [];
 
   async function resolveAction(action, existing) {
     const key = String(action.actionKey || '').trim();
@@ -214,6 +238,9 @@ export async function sync({ root = process.cwd(), env = process.env, fetchImpl,
         config,
         md,
       });
+      if (!config.showQuotes && isQuoteOfOtherPerson(post.quote, post.author)) {
+        return { key, post: null, ignored: true, existing };
+      }
       return { key, post, reused: false, existing };
     } catch (error) {
       if (existing) {
@@ -233,7 +260,53 @@ export async function sync({ root = process.cwd(), env = process.env, fetchImpl,
     resolveAction(action, existingByKey.get(String(action.actionKey || '').trim())),
   );
 
+  // Assign clean date-based slugs: YYYY-MM-DD, with -2, -3… for additional
+  // posts published on the same UTC date. Older ActionKey-based slugs are
+  // migrated to the same scheme while preserving existing clean slugs.
+  const isLegacySlug = (post) =>
+    Boolean(post.actionKey) &&
+    post.slug === `${formatUtcDate(post.date)}-${actionKeyToSlugPart(post.actionKey)}`;
+  const keptKeys = new Set(results.filter((result) => result.post).map((result) => result.post.actionKey));
+  const usedSlugs = new Set();
+  for (const existing of existingPosts) {
+    if (existing.actionKey && !keptKeys.has(existing.actionKey)) continue;
+    if (isLegacySlug(existing)) continue;
+    usedSlugs.add(existing.slug);
+  }
+  const orderedPosts = results
+    .filter((result) => result.post)
+    .slice()
+    .sort((a, b) => {
+      const diff = Date.parse(a.post.date) - Date.parse(b.post.date);
+      if (diff !== 0) return diff;
+      const numA = Number(a.post.actionId);
+      const numB = Number(b.post.actionId);
+      if (Number.isFinite(numA) && Number.isFinite(numB) && numA !== numB) return numA - numB;
+      return String(a.post.actionKey).localeCompare(String(b.post.actionKey));
+    });
+  for (const result of orderedPosts) {
+    const { post, existing } = result;
+    if (existing && !isLegacySlug(existing)) {
+      post.slug = existing.slug;
+      usedSlugs.add(post.slug);
+      continue;
+    }
+    const base = formatUtcDate(post.date);
+    let candidate = base;
+    let suffix = 2;
+    while (usedSlugs.has(candidate)) {
+      candidate = `${base}-${suffix}`;
+      suffix += 1;
+    }
+    post.slug = candidate;
+    usedSlugs.add(candidate);
+  }
+
   for (const result of results) {
+    if (result.ignored) {
+      stats.ignored += 1;
+      continue;
+    }
     if (result.warning) log(`  ! ${result.warning}`);
     if (result.error) {
       stats.skipped.push(result.error);
@@ -255,7 +328,6 @@ export async function sync({ root = process.cwd(), env = process.env, fetchImpl,
         log(`  ~ ${post.slug}  ${truncateText(post.title, 40)}`);
       } else {
         stats.added += 1;
-        changedSlugs.push(post.slug);
         log(`  + ${post.slug}  ${truncateText(post.title, 40)}`);
       }
     } else {
@@ -292,6 +364,5 @@ export async function sync({ root = process.cwd(), env = process.env, fetchImpl,
     stats,
     totalActions: items.length,
     selected: selected.length,
-    changedSlugs,
   };
 }

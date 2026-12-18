@@ -11,7 +11,15 @@ import {
   normalizeImageIds,
   TITLE_LINE_MAX,
 } from '../src/normalize.js';
-import { loadConfig, parseAuthors, ConfigError, assertSyncConfig } from '../src/config.js';
+import {
+  loadConfig,
+  parseAuthors,
+  parseIgnoreList,
+  isIgnoredPost,
+  isQuoteOfOtherPerson,
+  ConfigError,
+  assertSyncConfig,
+} from '../src/config.js';
 import { resolveEnv } from '../src/env.js';
 import { AUTHOR_A, AUTHOR_B, IMG_1, IMG_2, IMG_3, TOKEN, makeAction, withTempDir } from '../test-support/helpers.js';
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -80,10 +88,10 @@ test('extractTitle: empty markdown falls back to fallbackTitle', () => {
   assert.equal(result.body, '');
 });
 
-test('buildSlug combines UTC date and normalized actionKey', () => {
-  assert.equal(buildSlug('2026-12-16T06:05:47.000Z', 'v2-50'), '2026-12-16-v2-50');
-  assert.equal(buildSlug('2026-06-28T23:59:59.000Z', ' V1/53 '), '2026-06-28-v1-53');
-  assert.equal(buildSlug('2026-01-02T00:00:00.000Z', 'v2_9'), '2026-01-02-v2_9');
+test('buildSlug uses the UTC date', () => {
+  assert.equal(buildSlug('2026-12-16T06:05:47.000Z'), '2026-12-16');
+  assert.equal(buildSlug('2026-06-28T23:59:59.000Z'), '2026-06-28');
+  assert.equal(buildSlug('2026-01-02T00:00:00.000Z'), '2026-01-02');
 });
 
 test('parseAuthors handles lists, duplicates, all and invalid addresses', () => {
@@ -118,6 +126,53 @@ test('loadConfig derives site URL and repo URL from GitHub environment', () => {
   assert.equal(config.timezone, 'Asia/Shanghai');
   assert.equal(config.siteLang, 'zh-CN');
   assert.equal(config.apiBase, 'https://api.bodhi.wtf/v1');
+  assert.equal(config.siteLogo, '');
+});
+
+test('loadConfig accepts URL or assets/ path for SITE_LOGO and rejects unsafe paths', () => {
+  const remote = loadConfig({ TOKEN, AUTHORS: AUTHOR_A, SITE_LOGO: 'https://example.com/logo.png' });
+  assert.equal(remote.siteLogo, 'https://example.com/logo.png');
+  assert.deepEqual(remote.problems, []);
+
+  const local = loadConfig({ TOKEN, AUTHORS: AUTHOR_A, SITE_LOGO: './assets/logo.svg' });
+  assert.equal(local.siteLogo, './assets/logo.svg');
+  assert.deepEqual(local.problems, []);
+
+  const bad = loadConfig({ TOKEN, AUTHORS: AUTHOR_A, SITE_LOGO: '../secret.txt' });
+  assert.ok(bad.problems.some((problem) => problem.includes('SITE_LOGO')));
+});
+
+test('parseIgnoreList / isIgnoredPost match actionKey, slug and URI', () => {
+  assert.deepEqual(parseIgnoreList(' v2-2, 2026-12-18-2  ar://ABC v2-2 '), ['v2-2', '2026-12-18-2', 'ar://ABC']);
+  const config = loadConfig({ TOKEN, AUTHORS: AUTHOR_A, IGNORE_POSTS: 'v2-2, 2026-12-18-2' });
+  assert.deepEqual(config.ignoredPosts, ['v2-2', '2026-12-18-2']);
+  const set = new Set(config.ignoredPosts.map((value) => value.toLowerCase()));
+  assert.equal(isIgnoredPost(set, { actionKey: 'V2-2' }), true);
+  assert.equal(isIgnoredPost(set, { slug: '2026-12-18-2' }), true);
+  assert.equal(isIgnoredPost(set, { uri: 'ar://abc' }), false);
+  assert.equal(isIgnoredPost(set, { actionKey: 'v2-3', slug: '2026-12-18-3' }), false);
+});
+
+test('isQuoteOfOtherPerson distinguishes quotes of others from self quotes', () => {
+  assert.equal(isQuoteOfOtherPerson({ creator: AUTHOR_B, excerpt: 'x' }, AUTHOR_A), true);
+  assert.equal(isQuoteOfOtherPerson({ creator: AUTHOR_A, excerpt: 'x' }, AUTHOR_A), false);
+  assert.equal(isQuoteOfOtherPerson({ excerpt: 'x' }, AUTHOR_A), true);
+  assert.equal(isQuoteOfOtherPerson(null, AUTHOR_A), false);
+  assert.equal(loadConfig({ TOKEN, AUTHORS: AUTHOR_A }).showQuotes, false);
+  assert.equal(loadConfig({ TOKEN, AUTHORS: AUTHOR_A, SHOW_QUOTES: 'true' }).showQuotes, true);
+  assert.equal(loadConfig({ TOKEN, AUTHORS: AUTHOR_A, INCLUDE_QUOTES: '1' }).showQuotes, true);
+});
+
+test('loadConfig accepts SITE_LINK_COLOR (or LINK_COLOR) as a hex color', () => {
+  const site = loadConfig({ TOKEN, AUTHORS: AUTHOR_A, SITE_LINK_COLOR: '#61b04b' });
+  assert.equal(site.siteLinkColor, '#61b04b');
+  assert.deepEqual(site.problems, []);
+
+  const alias = loadConfig({ TOKEN, AUTHORS: AUTHOR_A, LINK_COLOR: '#abc' });
+  assert.equal(alias.siteLinkColor, '#abc');
+
+  const bad = loadConfig({ TOKEN, AUTHORS: AUTHOR_A, SITE_LINK_COLOR: 'red' });
+  assert.ok(bad.problems.some((problem) => problem.includes('SITE_LINK_COLOR')));
 });
 
 test('loadConfig: SITE_URL wins over CNAME and repository, CNAME trailing slash normalized', () => {
@@ -212,7 +267,7 @@ test('buildPost extracts title, quote, excerpt, images and source links', () => 
   });
   assert.equal(post.title, '试试看点 👆 上面这个被引用的内容');
   assert.equal(post.titleSource, 'line');
-  assert.equal(post.slug, '2026-12-12-v2-49');
+  assert.equal(post.slug, '2026-12-12');
   assert.equal(post.date, new Date(1797098366 * 1000).toISOString());
   assert.equal(post.authorName, 'Luyao');
   assert.equal(post.source, `https://bodhi.wtf/token/${TOKEN}/v2-49`);

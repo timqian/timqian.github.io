@@ -1,7 +1,7 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { loadConfig, DEFAULT_DESCRIPTION } from './config.js';
+import { loadConfig, DEFAULT_DESCRIPTION, isIgnoredPost, isQuoteOfOtherPerson } from './config.js';
 import { resolveEnv } from './env.js';
 import { readPosts, readSiteMeta, writeFileAtomic } from './content.js';
 import { createMarkdown } from './markdown.js';
@@ -20,16 +20,6 @@ export const FALLBACK_SITE_TITLE = 'Bodhi Blog';
 
 export function contentHash(text) {
   return crypto.createHash('sha256').update(text).digest('hex').slice(0, 10);
-}
-
-/** Turn the favicon SVG (fractal tree) into an inline, currentColor mark. */
-export function makeInlineLogo(faviconSvg) {
-  const source = String(faviconSvg ?? '');
-  const groupMatch = /<g[^>]*>([\s\S]*?)<\/g>/.exec(source);
-  const transformMatch = /<g[^>]*\btransform="([^"]+)"/.exec(source);
-  const transform = transformMatch ? ` transform="${transformMatch[1]}"` : '';
-  const inner = groupMatch ? groupMatch[1] : '';
-  return `<svg class="brand-mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1600" fill="none" aria-hidden="true" focusable="false"><g stroke="currentColor"${transform}>${inner}</g></svg>`;
 }
 
 function normalizeBasePath(siteUrl) {
@@ -85,7 +75,13 @@ function resolveSiteAuthor(config, posts, names, meta) {
 export async function buildSite({ root = process.cwd(), assetRoot = root, env, log = () => {} } = {}) {
   const resolvedEnv = env || resolveEnv({ root });
   const config = loadConfig(resolvedEnv, root);
-  const [posts, meta] = await Promise.all([readPosts(root), readSiteMeta(root)]);
+  const [loadedPosts, meta] = await Promise.all([readPosts(root), readSiteMeta(root)]);
+  const ignoreSet = new Set(config.ignoredPosts.map((value) => value.toLowerCase()));
+  const posts = loadedPosts.filter(
+    (post) =>
+      !isIgnoredPost(ignoreSet, post) &&
+      (config.showQuotes || !isQuoteOfOtherPerson(post.quote, post.author)),
+  );
   const md = createMarkdown({ cdnBase: config.cdnBase });
 
   const seenSlugs = new Set();
@@ -103,6 +99,27 @@ export async function buildSite({ root = process.cwd(), assetRoot = root, env, l
   const siteDescription = config.siteDescription || DEFAULT_DESCRIPTION;
   const siteAuthor = resolveSiteAuthor(config, posts, names, meta);
 
+  let siteLogo = null;
+  let logoFile = null;
+  if (config.siteLogo) {
+    if (/^https?:\/\//i.test(config.siteLogo)) {
+      siteLogo = { url: config.siteLogo, external: true };
+    } else {
+      const rel = config.siteLogo.replace(/^\.\//, '').replace(/^\/+/, '');
+      const sourcePath = path.resolve(root, rel);
+      const rootDir = path.resolve(root);
+      if (!sourcePath.startsWith(`${rootDir}${path.sep}`)) {
+        throw new Error(`SITE_LOGO 路径无效：${config.siteLogo}`);
+      }
+      try {
+        logoFile = await fs.readFile(sourcePath);
+      } catch (error) {
+        throw new Error(`无法读取 SITE_LOGO 文件 ${rel}：${error.message}`);
+      }
+      siteLogo = { url: rel, external: false };
+    }
+  }
+
   const assetsDir = path.join(assetRoot, 'assets');
   const [cssSource, jsSource, faviconSource] = await Promise.all([
     fs.readFile(path.join(assetsDir, 'style.css'), 'utf8'),
@@ -119,21 +136,18 @@ export async function buildSite({ root = process.cwd(), assetRoot = root, env, l
 
   const ctx = {
     config,
-    meta,
-    names,
     assets,
     posts,
     site: {
       title: siteTitle,
       description: siteDescription,
       author: siteAuthor,
+      logo: siteLogo,
       url: siteUrl,
       basePath,
       lang: config.siteLang,
     },
     rendered,
-    logoHtml: makeInlineLogo(faviconSource),
-    plainText: (source) => md.plainText(source),
     year: new Date().getFullYear(),
   };
 
@@ -145,6 +159,11 @@ export async function buildSite({ root = process.cwd(), assetRoot = root, env, l
     fs.writeFile(path.join(dist, 'assets', 'app.js'), jsSource),
     fs.writeFile(path.join(dist, 'favicon.svg'), faviconSource),
   ]);
+  if (logoFile && siteLogo && !siteLogo.external) {
+    const logoTarget = path.join(dist, siteLogo.url);
+    await fs.mkdir(path.dirname(logoTarget), { recursive: true });
+    await fs.writeFile(logoTarget, logoFile);
+  }
 
   const writes = [];
   const write = (relativePath, content) => {

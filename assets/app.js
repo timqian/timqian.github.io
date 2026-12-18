@@ -64,8 +64,6 @@
   if (list && search) {
     var items = Array.prototype.slice.call(list.querySelectorAll('.post-item'));
     var empty = document.querySelector('[data-post-empty]');
-    var count = document.querySelector('[data-post-count]');
-    var total = items.length;
 
     var applyFilter = function () {
       var query = search.value.trim().toLowerCase();
@@ -80,7 +78,6 @@
         if (match) visible += 1;
       }
       if (empty) empty.classList.toggle('is-visible', visible === 0);
-      if (count) count.textContent = query ? visible + ' / ' + total + ' 篇' : '共 ' + total + ' 篇';
     };
 
     search.addEventListener('input', applyFilter);

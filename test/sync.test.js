@@ -1,15 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { sync } from '../src/sync.js';
-import { readSiteMeta, readPosts } from '../src/content.js';
+import { readSiteMeta, readPosts, serializePost } from '../src/content.js';
 import { createMockBodhi, makeAction, AUTHOR_A, AUTHOR_B, AUTHOR_C, IMG_1, IMG_2, IMG_3, TOKEN, withTempDir } from '../test-support/helpers.js';
 
 const AR_ID = 'A'.repeat(43);
 
 function envFor(authors = AUTHOR_A) {
-  return { TOKEN, AUTHORS: authors };
+  return { TOKEN, AUTHORS: authors, SHOW_QUOTES: 'true' };
 }
 
 const actions = [
@@ -63,7 +64,7 @@ test('sync: paginates the list, filters by AUTHORS, writes markdown + site.json'
     assert.deepEqual(result.stats.skipped, []);
 
     const posts = await readPosts(root);
-    assert.deepEqual(posts.map((p) => p.slug), ['2026-12-16-v2-50', '2026-12-12-v2-49', '2026-09-21-v1-278']);
+    assert.deepEqual(posts.map((p) => p.slug), ['2026-12-16', '2026-12-12', '2026-09-21']);
     assert.equal(posts[0].title, '今天最大的收获');
     assert.equal(posts[0].titleSource, 'heading');
     assert.equal(posts[0].body, '正文 A。');
@@ -74,7 +75,7 @@ test('sync: paginates the list, filters by AUTHORS, writes markdown + site.json'
     assert.equal(posts[1].quote.excerpt, '被引用 内容');
     assert.deepEqual(posts[1].images, [IMG_2]);
 
-    const rawFirst = await readFile(path.join(root, 'content/posts/2026-12-16-v2-50.md'), 'utf8');
+    const rawFirst = await readFile(path.join(root, 'content/posts/2026-12-16.md'), 'utf8');
     assert.match(rawFirst, /^---\ntitle: 今天最大的收获\n/);
     assert.match(rawFirst, /\n---\n\n正文 A。\n$/);
 
@@ -256,6 +257,105 @@ test('sync: rejects missing or invalid TOKEN / AUTHORS before making requests', 
     await assert.rejects(() => sync({ root, env: {}, fetchImpl }), /缺少 TOKEN/);
     await assert.rejects(() => sync({ root, env: { TOKEN, AUTHORS: '0xbad' }, fetchImpl }), /地址无效/);
     assert.equal(called, false);
+  });
+});
+
+test('sync: date-only slugs add numeric suffixes for same-day posts and migrate old actionKey slugs', async () => {
+  await withTempDir(async (root) => {
+    const morning = makeAction({
+      actionKey: 'v2-1',
+      actionId: '1',
+      creator: AUTHOR_A,
+      createdAt: Date.parse('2026-12-18T08:00:00.000Z') / 1000,
+      body: '# 早上的文章\n\n内容。',
+    });
+    const evening = makeAction({
+      actionKey: 'v2-2',
+      actionId: '2',
+      creator: AUTHOR_A,
+      createdAt: Date.parse('2026-12-18T10:00:00.000Z') / 1000,
+      body: '# 晚上的文章\n\n内容。',
+    });
+    const postsDir = path.join(root, 'content', 'posts');
+    await mkdir(postsDir, { recursive: true });
+    const legacy = (action, date, slug) => ({
+      title: action.actionKey,
+      titleSource: 'line',
+      date,
+      slug,
+      actionKey: action.actionKey,
+      actionId: action.actionId,
+      author: AUTHOR_A,
+      uri: action.uri,
+      source: `https://bodhi.wtf/token/${TOKEN}/${action.actionKey}`,
+      excerpt: '',
+      images: [],
+      body: '内容。',
+    });
+    await writeFile(
+      path.join(postsDir, '2026-12-18-v2-1.md'),
+      serializePost(legacy(morning, '2026-12-18T08:00:00.000Z', '2026-12-18-v2-1')),
+    );
+    await writeFile(
+      path.join(postsDir, '2026-12-18-v2-2.md'),
+      serializePost(legacy(evening, '2026-12-18T10:00:00.000Z', '2026-12-18-v2-2')),
+    );
+
+    const mock = createMockBodhi({ actions: [evening, morning] });
+    await sync({ root, env: envFor(), fetchImpl: mock.fetchImpl });
+    const posts = await readPosts(root);
+    assert.deepEqual(
+      posts.map((post) => [post.actionKey, post.slug]),
+      [
+        ['v2-2', '2026-12-18-2'],
+        ['v2-1', '2026-12-18'],
+      ],
+    );
+    assert.ok(existsSync(path.join(postsDir, '2026-12-18.md')));
+    assert.ok(existsSync(path.join(postsDir, '2026-12-18-2.md')));
+    assert.ok(!existsSync(path.join(postsDir, '2026-12-18-v2-1.md')));
+    assert.ok(!existsSync(path.join(postsDir, '2026-12-18-v2-2.md')));
+  });
+});
+
+test('sync: ignores posts listed in IGNORE_POSTS and removes previously synced ignored posts', async () => {
+  await withTempDir(async (root) => {
+    const mock = createMockBodhi({ actions });
+    await sync({ root, env: envFor(), fetchImpl: mock.fetchImpl });
+    assert.equal((await readPosts(root)).length, 3);
+
+    const mock2 = createMockBodhi({ actions });
+    const result = await sync({
+      root,
+      env: { ...envFor(), IGNORE_POSTS: 'v2-49, 2026-09-21' },
+      fetchImpl: mock2.fetchImpl,
+    });
+    assert.equal(result.stats.ignored, 2);
+    assert.equal(result.stats.removed, 2);
+    const posts = await readPosts(root);
+    assert.deepEqual(posts.map((post) => post.actionKey), ['v2-50']);
+    assert.deepEqual(mock2.detailRequests, []);
+  });
+});
+
+test('sync: quote-of-others actions are hidden by default and can be enabled with SHOW_QUOTES', async () => {
+  await withTempDir(async (root) => {
+    const mock = createMockBodhi({ actions });
+    const result = await sync({ root, env: { TOKEN, AUTHORS: AUTHOR_A }, fetchImpl: mock.fetchImpl });
+    assert.equal(result.stats.ignored, 1);
+    const posts = await readPosts(root);
+    assert.deepEqual(posts.map((post) => post.actionKey), ['v2-50', 'v1-278']);
+    assert.ok(!mock.detailRequests.includes('v2-49'), 'quote action should be filtered before fetching detail');
+
+    const mock2 = createMockBodhi({ actions });
+    const enabled = await sync({
+      root,
+      env: { TOKEN, AUTHORS: AUTHOR_A, SHOW_QUOTES: 'true' },
+      fetchImpl: mock2.fetchImpl,
+    });
+    assert.equal(enabled.stats.ignored, 0);
+    const all = await readPosts(root);
+    assert.deepEqual(all.map((post) => post.actionKey), ['v2-50', 'v2-49', 'v1-278']);
   });
 });
 

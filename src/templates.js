@@ -3,7 +3,6 @@ import {
   escapeXml,
   formatDate,
   formatUtcDate,
-  readingMinutes,
   shortAddress,
 } from './utils.js';
 import { IMAGE_LARGE_WIDTH, IMAGE_WIDTH, arweaveUrl, cdnImageUrl } from './markdown.js';
@@ -81,6 +80,10 @@ function renderHead(
     `<link rel="alternate" type="application/atom+xml" title="${escapeHtml(site.title)}" href="${rootPrefix}feed.xml">`,
     `<link rel="stylesheet" href="${rootPrefix}${escapeHtml(assets.css)}">`,
   );
+  const linkColor = ctx.config.siteLinkColor;
+  if (linkColor) {
+    lines.push(`<style>:root{--link-color:${linkColor};--link-hover:${linkColor};}</style>`);
+  }
 
   // Open Graph / Twitter
   const title = ogTitle || pageTitle;
@@ -105,7 +108,15 @@ function renderHead(
 }
 
 function renderHeader(ctx, rootPrefix) {
-  const { site, logoHtml } = ctx;
+  const { site } = ctx;
+  const logoSrc = site.logo
+    ? site.logo.external
+      ? site.logo.url
+      : `${rootPrefix}${site.logo.url}`
+    : '';
+  const logoHtml = logoSrc
+    ? `<img class="brand-mark" src="${escapeHtml(logoSrc)}" alt="" decoding="async">`
+    : '';
   return `<header class="site-header">
   <a class="brand" href="${rootPrefix}">${logoHtml}<span class="brand-name">${escapeHtml(site.title)}</span></a>
   <div class="header-actions">
@@ -115,20 +126,13 @@ function renderHeader(ctx, rootPrefix) {
 </header>`;
 }
 
-function renderFooter(ctx, rootPrefix) {
+function renderFooter(ctx) {
   const { site, config } = ctx;
-  const links = [`<a href="${rootPrefix}feed.xml">RSS</a>`];
-  if (config.repoUrl) {
-    links.push(`<a href="${escapeHtml(config.repoUrl)}" target="_blank" rel="noopener">GitHub</a>`);
-  }
-  if (config.token) {
-    links.push(
-      `<a href="${escapeHtml(`${config.webBase}/token/${config.token}`)}" target="_blank" rel="noopener">Bodhi</a>`,
-    );
-  }
+  const bbUrl = config.repoUrl || 'https://github.com/timqian/bb';
+  const bodhiUrl = config.token ? `${config.webBase}/token/${config.token}` : config.webBase;
   return `<footer class="site-footer">
   <p>© ${ctx.year} ${escapeHtml(site.title)}</p>
-  <nav class="footer-links" aria-label="页脚链接">${links.join('<span class="sep" aria-hidden="true">·</span>')}</nav>
+  <p class="footer-powered">Powered by <a href="${escapeHtml(bbUrl)}" target="_blank" rel="noopener">BB</a> &amp; <a href="${escapeHtml(bodhiUrl)}" target="_blank" rel="noopener">Bodhi</a></p>
 </footer>`;
 }
 
@@ -145,7 +149,7 @@ ${renderHeader(ctx, rootPrefix)}
 <main id="main">
 ${main}
 </main>
-${renderFooter(ctx, rootPrefix)}
+${renderFooter(ctx)}
 </div>
 ${lightbox ? `${LIGHTBOX_HTML}\n` : ''}${withScript ? `<script src="${rootPrefix}${escapeHtml(assets.js)}" defer></script>\n` : ''}</body>
 </html>
@@ -166,12 +170,8 @@ export function renderHome(ctx) {
 
   const showSearch = posts.length >= 8;
   const tools =
-    posts.length > 0
-      ? `<div class="list-tools">${
-          showSearch
-            ? `<label class="search-box">${ICONS.search}<input class="search-input" type="search" placeholder="搜索标题…" autocomplete="off" spellcheck="false" aria-label="按标题或日期搜索文章" data-search></label>`
-            : '<span></span>'
-        }<span class="post-count" data-post-count>共 ${posts.length} 篇</span></div>`
+    posts.length > 0 && showSearch
+      ? `<div class="list-tools"><label class="search-box">${ICONS.search}<input class="search-input" type="search" placeholder="搜索标题…" autocomplete="off" spellcheck="false" aria-label="按标题或日期搜索文章" data-search></label></div>`
       : '';
 
   let listHtml;
@@ -179,7 +179,7 @@ export function renderHome(ctx) {
     const items = posts
       .map((post) => {
         const dateLabel = formatDate(post.date, config.timezone);
-        return `<li class="post-item"><time class="post-date" datetime="${escapeHtml(post.date)}">${escapeHtml(dateLabel)}</time><a class="post-link" href="posts/${escapeHtml(post.slug)}/">${escapeHtml(post.title)}</a></li>`;
+        return `<li class="post-item"><a class="post-link" href="posts/${escapeHtml(post.slug)}/">${escapeHtml(post.title)}</a><time class="post-date" datetime="${escapeHtml(post.date)}">${escapeHtml(dateLabel)}</time></li>`;
       })
       .join('\n');
     listHtml = `<ul class="post-list" data-post-list>
@@ -194,7 +194,7 @@ ${items}
   }
 
   const main = `<h1 class="visually-hidden">${escapeHtml(site.title)}</h1>
-${site.description ? `<p class="site-tagline">${escapeHtml(site.description)}</p>\n` : ''}${tools}
+${config.siteDescription ? `<p class="site-tagline">${escapeHtml(config.siteDescription)}</p>\n` : ''}${tools}
 ${listHtml}`;
 
   return wrapDocument(ctx, { head, bodyClass: 'home-page', rootPrefix, main });
@@ -237,15 +237,6 @@ export function renderPost(ctx, post) {
   const rendered = ctx.rendered.get(post.slug) || { html: '' };
   const canonical = absoluteUrl(ctx, postPathname(post));
   const dateLabel = formatDate(post.date, config.timezone);
-  const author = post.authorName || shortAddress(post.author) || '';
-  const plainBody = ctx.plainText(post.body) || '';
-  const reading = plainBody.trim() ? readingMinutes(plainBody) : 0;
-
-  const metaParts = [];
-  if (author) metaParts.push(`<span class="post-author">${escapeHtml(author)}</span>`);
-  metaParts.push(`<time datetime="${escapeHtml(post.date)}">${escapeHtml(dateLabel)}</time>`);
-  if (reading > 0) metaParts.push(`<span class="reading-time">约 ${reading} 分钟</span>`);
-  const metaHtml = metaParts.join('<span class="dot" aria-hidden="true">·</span>');
 
   const bodyImageMatch = /<img[^>]+src="([^"]+)"/.exec(rendered.html);
   let ogImage = '';
@@ -278,18 +269,12 @@ export function renderPost(ctx, post) {
   const gallery = renderGallery(ctx, post);
   const quoteHtml = renderQuote(post);
 
-  const sourceHtml = post.source
-    ? `<a class="source-link" href="${escapeHtml(post.source)}" target="_blank" rel="noopener">在 Bodhi 查看原文 <span class="arrow" aria-hidden="true">↗</span></a>`
-    : '<span></span>';
-  const backHtml = `<a href="${rootPrefix}">← 全部文章</a>`;
-
   const main = `<article class="post">
   <header class="post-header">
-    <div class="post-meta">${metaHtml}</div>
     <h1 class="post-title">${escapeHtml(post.title)}</h1>
+    <time class="post-date" datetime="${escapeHtml(post.date)}">${escapeHtml(dateLabel)}</time>
   </header>
 ${[proseHtml, gallery.html, quoteHtml].filter(Boolean).join('\n')}
-  <footer class="post-footer">${sourceHtml}${backHtml}</footer>
 </article>`;
 
   const hasZoomable = /class="[^"]*zoomable/.test(rendered.html) || gallery.count > 0;

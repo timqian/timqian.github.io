@@ -21,9 +21,8 @@ export function actionKeyToSlugPart(actionKey) {
     .replace(/^-+|-+$/g, '');
 }
 
-export function buildSlug(date, actionKey) {
-  const part = actionKeyToSlugPart(actionKey);
-  return `${formatUtcDate(date)}-${part}`;
+export function buildSlug(date) {
+  return formatUtcDate(date);
 }
 
 /** Return the first complete sentence when it ends within `max` code points. */
@@ -240,7 +239,7 @@ export function buildPost({ action, detail, body, fallbackImages, nameMap, confi
     title: extracted.title,
     titleSource: extracted.titleSource,
     date: date.toISOString(),
-    slug: buildSlug(date, actionKey),
+    slug: buildSlug(date),
     actionKey,
     actionId,
     author,
