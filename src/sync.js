@@ -314,23 +314,25 @@ export async function sync({ root = process.cwd(), env = process.env, fetchImpl,
     usedSlugs.add(candidate);
   }
 
-  // Mirror every referenced image into the repo, including images from posts
-  // that were reused without fetching their detail again.
-  const referencedImages = new Set();
-  for (const result of results) {
-    if (!result.post) continue;
-    for (const id of collectPostImageIds(result.post)) referencedImages.add(id);
+  // Optionally mirror referenced images into the repo, including images from
+  // posts that were reused without fetching their detail again.
+  if (config.mirrorImages) {
+    const referencedImages = new Set();
+    for (const result of results) {
+      if (!result.post) continue;
+      for (const id of collectPostImageIds(result.post)) referencedImages.add(id);
+    }
+    const imageStats = await ensureLocalImages({
+      root,
+      config,
+      ids: [...referencedImages],
+      fetchImpl,
+      log,
+      concurrency: DETAIL_CONCURRENCY,
+    });
+    stats.imagesDownloaded = imageStats.downloaded;
+    stats.imagesFailed = imageStats.failed;
   }
-  const imageStats = await ensureLocalImages({
-    root,
-    config,
-    ids: [...referencedImages],
-    fetchImpl,
-    log,
-    concurrency: DETAIL_CONCURRENCY,
-  });
-  stats.imagesDownloaded = imageStats.downloaded;
-  stats.imagesFailed = imageStats.failed;
 
   for (const result of results) {
     if (result.ignored) {
@@ -381,15 +383,17 @@ export async function sync({ root = process.cwd(), env = process.env, fetchImpl,
 
   // Drop mirrored images that are no longer referenced by any post on disk
   // (including hand-written Markdown posts that may reference local images).
-  const remainingPosts = await readPosts(root);
-  const keptImages = new Set();
-  for (const post of remainingPosts) {
-    for (const id of collectPostImageIds(post)) keptImages.add(id);
-  }
-  const removedImages = await pruneUnusedImages(root, keptImages);
-  stats.imagesRemoved = removedImages.length;
-  for (const file of removedImages) {
-    log(`  - 移除图片 ${file}`);
+  if (config.mirrorImages) {
+    const remainingPosts = await readPosts(root);
+    const keptImages = new Set();
+    for (const post of remainingPosts) {
+      for (const id of collectPostImageIds(post)) keptImages.add(id);
+    }
+    const removedImages = await pruneUnusedImages(root, keptImages);
+    stats.imagesRemoved = removedImages.length;
+    for (const file of removedImages) {
+      log(`  - 移除图片 ${file}`);
+    }
   }
 
   const previousMeta = await readSiteMeta(root);

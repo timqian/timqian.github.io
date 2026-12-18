@@ -180,6 +180,7 @@ export function loadConfig(env = process.env, root = process.cwd()) {
     aboutPost: clean(env.ABOUT_POST),
     ignoredPosts: parseIgnoreList(env.IGNORE_POSTS || env.IGNORED_POSTS),
     showQuotes: /^(1|true|yes|on)$/i.test(clean(env.SHOW_QUOTES || env.INCLUDE_QUOTES)),
+    mirrorImages: /^(1|true|yes|on)$/i.test(clean(env.MIRROR_IMAGES || env.LOCAL_IMAGES)),
     siteLang: clean(env.SITE_LANG) || 'zh-CN',
     siteUrl: explicitSiteUrl && !/^https?:\/\//i.test(explicitSiteUrl) ? '' : deriveSiteUrl(env, cname),
     repoUrl: deriveRepoUrl(env),

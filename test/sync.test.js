@@ -371,6 +371,35 @@ test('sync: AUTHORS accepts whitespace-separated upper-case addresses', async ()
   });
 });
 
+test('sync: does not mirror images by default and can be enabled with MIRROR_IMAGES', async () => {
+  await withTempDir(async (root) => {
+    const action = makeAction({
+      actionKey: 'v2-89',
+      creator: AUTHOR_A,
+      createdAt: 1797899999,
+      body: `# 默认不拉图\n\n![图](ar://${IMG_1})`,
+      images: [IMG_2],
+    });
+    const mock = createMockBodhi({ actions: [action] });
+    const result = await sync({ root, env: envFor(), fetchImpl: mock.fetchImpl });
+    assert.equal(result.stats.added, 1);
+    assert.equal(result.stats.imagesDownloaded, 0);
+    assert.equal(mock.imageRequests.length, 0);
+    assert.ok(!existsSync(path.join(root, 'content', 'images')));
+
+    const mock2 = createMockBodhi({ actions: [action] });
+    const enabled = await sync({
+      root,
+      env: { ...envFor(), MIRROR_IMAGES: 'true' },
+      fetchImpl: mock2.fetchImpl,
+    });
+    assert.equal(enabled.stats.reused, 1);
+    assert.equal(enabled.stats.imagesDownloaded, 2);
+    assert.ok(existsSync(path.join(root, 'content', 'images', `${IMG_1}.png`)));
+    assert.ok(existsSync(path.join(root, 'content', 'images', `${IMG_2}.png`)));
+  });
+});
+
 test('sync: mirrors referenced images into content/images and does not refetch them', async () => {
   await withTempDir(async (root) => {
     const action = makeAction({
@@ -380,8 +409,9 @@ test('sync: mirrors referenced images into content/images and does not refetch t
       body: `# 带图文章\n\n![图](ar://${IMG_3})`,
       images: [IMG_1],
     });
+    const env = { ...envFor(), MIRROR_IMAGES: 'true' };
     const mock = createMockBodhi({ actions: [action] });
-    const result = await sync({ root, env: envFor(), fetchImpl: mock.fetchImpl });
+    const result = await sync({ root, env, fetchImpl: mock.fetchImpl });
     assert.equal(result.stats.added, 1);
     assert.equal(result.stats.imagesDownloaded, 2);
     assert.deepEqual(result.stats.imagesFailed, []);
@@ -399,7 +429,7 @@ test('sync: mirrors referenced images into content/images and does not refetch t
     assert.ok(mock.imageRequests.every((r) => r.host === 'cdn'));
 
     const before = mock.imageRequests.length;
-    const second = await sync({ root, env: envFor(), fetchImpl: mock.fetchImpl });
+    const second = await sync({ root, env, fetchImpl: mock.fetchImpl });
     assert.equal(mock.imageRequests.length, before, 'existing local images should not be downloaded again');
     assert.equal(second.stats.imagesDownloaded, 0);
     assert.equal(second.stats.imagesFailed.length, 0);
@@ -422,6 +452,7 @@ test('sync: falls back to Arweave for images, retries failures later, and prunes
       body: `# 图\n\n![a](ar://${IMG_3})`,
       images: [IMG_1, IMG_2],
     });
+    const env = { ...envFor(), MIRROR_IMAGES: 'true' };
     const mock = createMockBodhi({
       actions: [action],
       cdnImageStatus: 404,
@@ -430,7 +461,7 @@ test('sync: falls back to Arweave for images, retries failures later, and prunes
         [IMG_3]: { bytes: webp, contentType: 'image/webp' },
       },
     });
-    const result = await sync({ root, env: envFor(), fetchImpl: mock.fetchImpl });
+    const result = await sync({ root, env, fetchImpl: mock.fetchImpl });
     assert.equal(result.stats.added, 1);
     assert.equal(result.stats.imagesDownloaded, 2);
     assert.equal(result.stats.imagesFailed.length, 1);
@@ -444,7 +475,7 @@ test('sync: falls back to Arweave for images, retries failures later, and prunes
 
     // A reused post still retries its missing image on the next sync.
     const mock2 = createMockBodhi({ actions: [action] });
-    const second = await sync({ root, env: envFor(), fetchImpl: mock2.fetchImpl });
+    const second = await sync({ root, env, fetchImpl: mock2.fetchImpl });
     assert.equal(second.stats.reused, 1);
     assert.equal(second.stats.imagesDownloaded, 1);
     assert.ok(existsSync(path.join(root, 'content', 'images', `${IMG_2}.png`)));
@@ -452,7 +483,7 @@ test('sync: falls back to Arweave for images, retries failures later, and prunes
     const mock3 = createMockBodhi({ actions: [action] });
     const third = await sync({
       root,
-      env: { ...envFor(), IGNORE_POSTS: 'v2-91' },
+      env: { ...env, IGNORE_POSTS: 'v2-91' },
       fetchImpl: mock3.fetchImpl,
     });
     assert.equal(third.stats.removed, 1);

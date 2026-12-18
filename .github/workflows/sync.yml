@@ -52,6 +52,7 @@ jobs:
           ABOUT_POST: ${{ vars.ABOUT_POST }}
           IGNORE_POSTS: ${{ vars.IGNORE_POSTS }}
           SHOW_QUOTES: ${{ vars.SHOW_QUOTES }}
+          MIRROR_IMAGES: ${{ vars.MIRROR_IMAGES }}
           SITE_AUTHOR: ${{ vars.SITE_AUTHOR }}
           SITE_URL: ${{ vars.SITE_URL }}
           CNAME: ${{ vars.CNAME }}
@@ -83,6 +84,7 @@ jobs:
           ABOUT_POST: ${{ vars.ABOUT_POST }}
           IGNORE_POSTS: ${{ vars.IGNORE_POSTS }}
           SHOW_QUOTES: ${{ vars.SHOW_QUOTES }}
+          MIRROR_IMAGES: ${{ vars.MIRROR_IMAGES }}
           SITE_AUTHOR: ${{ vars.SITE_AUTHOR }}
           SITE_URL: ${{ vars.SITE_URL }}
           CNAME: ${{ vars.CNAME }}

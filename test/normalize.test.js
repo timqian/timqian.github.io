@@ -157,6 +157,13 @@ test('loadConfig reads ABOUT_POST', () => {
   assert.equal(loadConfig({ TOKEN, AUTHORS: AUTHOR_A, ABOUT_POST: ' 2026-12-18 ' }).aboutPost, '2026-12-18');
 });
 
+test('loadConfig reads MIRROR_IMAGES (default false, LOCAL_IMAGES alias)', () => {
+  assert.equal(loadConfig({ TOKEN, AUTHORS: AUTHOR_A }).mirrorImages, false);
+  assert.equal(loadConfig({ TOKEN, AUTHORS: AUTHOR_A, MIRROR_IMAGES: 'false' }).mirrorImages, false);
+  assert.equal(loadConfig({ TOKEN, AUTHORS: AUTHOR_A, MIRROR_IMAGES: 'true' }).mirrorImages, true);
+  assert.equal(loadConfig({ TOKEN, AUTHORS: AUTHOR_A, LOCAL_IMAGES: '1' }).mirrorImages, true);
+});
+
 test('isQuoteOfOtherPerson distinguishes quotes of others from self quotes', () => {
   assert.equal(isQuoteOfOtherPerson({ creator: AUTHOR_B, excerpt: 'x' }, AUTHOR_A), true);
   assert.equal(isQuoteOfOtherPerson({ creator: AUTHOR_A, excerpt: 'x' }, AUTHOR_A), false);
