@@ -150,7 +150,7 @@ function renderHeader(ctx, rootPrefix) {
 
 function renderFooter(ctx) {
   const { site, config } = ctx;
-  const bbUrl = config.repoUrl || 'https://github.com/timqian/bb';
+  const bbUrl = config.repoUrl || 'https://github.com/t9tio/bb';
   const bodhiUrl = config.token ? `${config.webBase}/token/${config.token}` : config.webBase;
   return `<footer class="site-footer">
   <p>© ${ctx.year} ${escapeHtml(site.title)}</p>

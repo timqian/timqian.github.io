@@ -242,7 +242,7 @@ test('buildSite works without any sync configuration and with empty content', as
     assert.ok(!index.includes('class="site-tagline"'));
     assert.ok(!index.includes('data-search'));
     assert.ok(!index.includes('<link rel="canonical"'));
-    assert.ok(index.includes('<p class="footer-powered">Powered by <a href="https://github.com/timqian/bb"'));
+    assert.ok(index.includes('<p class="footer-powered">Powered by <a href="https://github.com/t9tio/bb"'));
     assert.ok(index.includes('>Bodhi</a></p>'));
 
     const notFound = await file('404.html');
