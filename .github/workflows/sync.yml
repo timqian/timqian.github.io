@@ -6,9 +6,6 @@ on:
     - cron: "23 */6 * * *"
   push:
     branches: [main, master]
-    # 同步机器人回写 content/ 时不需要再触发一轮构建（本轮已部署）
-    paths-ignore:
-      - "content/**"
   workflow_dispatch:
 
 permissions:
@@ -22,7 +19,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: read
       pages: write
       id-token: write
     steps:
@@ -38,10 +35,18 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Restore synced content cache
+        uses: actions/cache@v4
+        with:
+          path: content
+          key: bodhi-content-${{ github.run_id }}
+          restore-keys: |
+            bodhi-content-
+
       - name: Sync posts from Bodhi
         env:
-          # 可选：在仓库 Settings → Secrets and variables → Actions → Variables
-          # 里配置这些变量可以覆盖仓库中的 .env；留空（未配置）时使用 .env 文件。
+          # 推荐在仓库 Settings → Secrets and variables → Actions → Variables 里配置；
+          # 也兼容仓库中的 .env 文件（进程环境变量非空时优先于 .env）。
           TOKEN: ${{ vars.TOKEN }}
           AUTHORS: ${{ vars.AUTHORS }}
           SITE_TITLE: ${{ vars.SITE_TITLE }}
@@ -59,18 +64,6 @@ jobs:
           SITE_REPO: ${{ vars.SITE_REPO }}
           SITE_LANG: ${{ vars.SITE_LANG }}
         run: npm run sync
-
-      - name: Commit synced content
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add content
-          if git diff --cached --quiet; then
-            echo "内容没有变化，跳过提交。"
-          else
-            git commit -m "chore: sync content from Bodhi"
-            git push origin "HEAD:${GITHUB_REF_NAME}"
-          fi
 
       - name: Build site
         env:
