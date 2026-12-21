@@ -1,0 +1,113 @@
+name: Update from Upstream
+
+on:
+  workflow_dispatch:
+  schedule:
+    # 每周一自动检查一次上游更新（UTC 时间，GitHub 定时任务可能有延迟）
+    - cron: "17 3 * * 1"
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: bodhi-blog-pages
+  cancel-in-progress: false
+
+jobs:
+  update:
+    # 只在 fork 仓库（或手动指定了 UPSTREAM_REPO 变量）时运行
+    if: github.event.repository.fork == true || vars.UPSTREAM_REPO != ''
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Merge upstream updates
+        id: merge
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UPSTREAM_REPO: ${{ vars.UPSTREAM_REPO }}
+        run: |
+          set -euo pipefail
+
+          if [ -z "${UPSTREAM_REPO}" ]; then
+            UPSTREAM_REPO="$(gh api "repos/${GITHUB_REPOSITORY}" --jq '.parent.full_name // empty')"
+          fi
+          if [ -z "${UPSTREAM_REPO}" ]; then
+            UPSTREAM_REPO="t9tio/bb"
+          fi
+          UPSTREAM_BRANCH="$(gh api "repos/${UPSTREAM_REPO}" --jq '.default_branch')"
+          echo "Upstream: ${UPSTREAM_REPO}@${UPSTREAM_BRANCH}"
+
+          git remote add upstream "https://github.com/${UPSTREAM_REPO}.git"
+          git fetch --no-tags upstream "${UPSTREAM_BRANCH}"
+
+          if git merge-base --is-ancestor FETCH_HEAD HEAD; then
+            echo "已经包含上游最新提交，无需更新。"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          BASE="$(git rev-parse HEAD)"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          # 合并上游；冲突优先保留 fork 当前版本（允许 template 创建的无共同历史仓库）
+          git merge --no-commit --no-ff --allow-unrelated-histories -X ours FETCH_HEAD || true
+
+          # .env 和 content/ 始终保留 fork 自己的版本，不引入上游的配置和文章
+          git rm -r -f --cached --ignore-unmatch content >/dev/null 2>&1 || true
+          rm -rf content
+          if git cat-file -e "${BASE}:content" 2>/dev/null; then
+            git checkout "${BASE}" -- content
+          fi
+          if git cat-file -e "${BASE}:.env" 2>/dev/null; then
+            git checkout "${BASE}" -- .env
+          else
+            git rm -f --cached --ignore-unmatch .env >/dev/null 2>&1 || true
+            rm -f .env
+          fi
+
+          # 其余未解决的冲突（包括 modify/delete）也保留 fork 当前版本
+          while IFS= read -r -d '' file; do
+            if git cat-file -e "${BASE}:${file}" 2>/dev/null; then
+              git checkout "${BASE}" -- "${file}"
+            else
+              git rm -f --ignore-unmatch -- "${file}" >/dev/null 2>&1 || true
+              rm -f -- "${file}"
+            fi
+          done < <(git diff --name-only --diff-filter=U -z)
+
+          if git diff --cached --quiet; then
+            echo "上游没有可合并的改动。"
+            git merge --abort 2>/dev/null || true
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          git commit -m "chore: sync upstream updates"
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Install dependencies and test
+        if: steps.merge.outputs.changed == 'true'
+        run: |
+          npm ci
+          npm test
+
+      - name: Push and deploy
+        if: steps.merge.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git push origin "HEAD:${GITHUB_REF_NAME}"
+          # 使用 GITHUB_TOKEN 推送不会自动触发 push 事件，手动触发一次同步与部署
+          gh workflow run sync.yml --ref "${GITHUB_REF_NAME}"
