@@ -45,7 +45,7 @@ GitHub Action 会自动定时同步你在 Bodhi 上发表的内容并发布到 G
 
 之后每 6 小时会自动同步一次（cron 为 UTC 时间 `23 */6 * * *`，GitHub 的定时任务可能会有几分钟延迟）；你修改 `.env` / Variables 并 push 也会立即触发一次同步与部署。
 
-> `.env` 和 `content/` 都在 `.gitignore` 里，上游不再跟踪它们。你可以把配置放在 Actions Variables，也可以把只包含公开地址（不是密钥）的 `.env` 放在 fork 仓库里；两种方式都不会被上游更新覆盖或产生同步冲突。
+> 上游不再跟踪 `.env` 和 `content/`，其中 `content/` 在 `.gitignore` 里，而 `.env` 故意没有加入 `.gitignore`：你可以把配置放在 Actions Variables，也可以把只包含公开地址（不是密钥）的 `.env` 直接创建并提交在 fork 仓库里。上游永远不会修改 `.env` 这个路径，所以两种方式都不会被上游更新覆盖或产生同步冲突。
 
 ## 配置项（`.env` / Actions Variables）
 
@@ -108,6 +108,7 @@ npm test         # 运行单元与集成测试
 
 ```
 .env.example                 配置示例
+.env                         自己的配置（可选；上游不跟踪，fork 可自行创建并提交）
 .github/workflows/sync.yml   定时同步 + 构建 + 部署 GitHub Pages
 assets/
   style.css                  站点样式（浅色/深色主题变量）
@@ -139,7 +140,7 @@ test-support/helpers.js       测试用 Mock Bodhi API 与临时目录
 
 现在可以直接用 GitHub 自带的 **Sync fork**：
 
-- 上游仓库不再跟踪 `.env` 和 `content/`：`.env` 被忽略（配置用 Actions Variables 或 fork 自己的 `.env`），同步内容也不提交回仓库。因此你在 fork 里的改动（配置、文章、配图）不会和上游更新改到同一个文件；上游有新提交时，在 fork 首页点 **Sync fork → Update branch** 即可无冲突同步。
+- 上游仓库不再跟踪 `.env` 和 `content/`：配置用 Actions Variables 或 fork 自己的 `.env`，同步内容也不提交回仓库。因此你在 fork 里的改动（配置、文章、配图）不会和上游更新改到同一个文件；上游有新提交时，在 fork 首页点 **Sync fork → Update branch** 即可无冲突同步。
 - 只有当你自己修改了模板代码（例如 `assets/style.css`、`src/` 等）且上游也改了同一处时，才需要手动解决冲突。
 - 上游新增的配置项会出现在 `.env.example` 里，需要时在 Actions Variables 或自己的 `.env` 中补上。
 
@@ -162,6 +163,6 @@ git push origin main
 - **Actions 没有自动运行**：fork 仓库默认关闭 Actions，需要到 Actions 页启用；另外 GitHub 会在 fork 仓库 60 天无活动后暂停定时任务，到 Actions 页重新启用或手动 Run workflow 即可。
 - **Deploy 失败或 Pages 404**：确认 **Settings → Pages → Source** 已选为 **GitHub Actions**；如果是首次部署，先手动 Run workflow。
 - **部署时权限不足**：到 **Settings → Actions → General → Workflow permissions** 选择 **Read and write permissions** 后重试。
-- **仓库里为什么没有 `.env` / `content/`**：它们都被 `.gitignore` 忽略了。配置可以放在 Actions Variables 或 fork 自己的 `.env`；`content/` 在每次 Actions 运行时从 Bodhi 同步生成（并用 Actions cache 保留增量缓存）。
+- **仓库里为什么没有 `.env` / `content/`**：上游不再跟踪它们；`content/` 在 `.gitignore` 里，`.env` 没有 ignore，方便 fork 自行创建并提交。配置可以放在 Actions Variables 或 fork 自己的 `.env`；`content/` 在每次 Actions 运行时从 Bodhi 同步生成（并用 Actions cache 保留增量缓存）。
 - **想用自定义域名**：在 Actions Variables 或 `.env` 里填 `CNAME=blog.example.com`（可同时填 `SITE_URL=https://blog.example.com`），并在仓库 Pages 设置和 DNS 里完成域名绑定。
 - **想立刻更新**：到 Actions 页手动 Run workflow；或本地 `npm run sync && npm run build` 预览（生成的 `content/` 不会提交到仓库）。
