@@ -3,8 +3,7 @@ dist/
 .DS_Store
 *.log
 
-# 用户配置与同步生成的内容不提交到仓库：
-# .env 可以用仓库 Actions Variables 代替；content/ 每次构建时从 Bodhi 同步（工作流用 Actions cache 保留缓存）。
-# 这样上游更新不会和 fork 自己的配置/内容改到同一个文件，GitHub 的 Sync fork 可以直接使用。
-.env
+# 同步生成的内容不提交到仓库；工作流用 Actions cache 保留缓存。
+# 上游不跟踪 .env，也不把它加入 .gitignore，方便 fork 用户按需创建并提交自己的 .env；
+# 上游永远不会修改 .env 这个路径，所以不会和 Sync fork 产生冲突。
 content/
