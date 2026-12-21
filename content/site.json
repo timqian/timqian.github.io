@@ -1,11 +1,9 @@
 {
-  "token": "0xa7124c461868F7Be94FB53197d7bB057D568c91e",
-  "tokenName": "BB",
-  "tokenSymbol": "BB",
-  "postCount": 3,
+  "token": "0x9854620CEad7055603629527Bd82C9E7f559d6B4",
+  "tokenName": "timqian.com",
+  "tokenSymbol": "TIMQIAN",
+  "postCount": 2,
   "names": {
-    "0x66616685715c802642cc33f77a4dcc8177b13f6e": "Tim Qian",
-    "0xe49d20982332d013be53035543db2437f0173879": "Luyao",
-    "0x424febbbb530c51175652315d66d49afd547c30a": "也是 Tim"
+    "0x66616685715c802642cc33f77a4dcc8177b13f6e": "Tim Qian"
   }
 }
