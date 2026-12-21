@@ -1,16 +1,6 @@
 # BB - Bodhi Blog
 
-## Why?
-
-最近想要开一个新的博客记录一下的想法，老博客用的 GitHub 托管的静态网站，写文章必须打开电脑比较麻烦。感觉用 [Bodhi](https://bodhi.wtf) 写东西体验挺不错：支持 markdown, 同步到 ARweave 内容不会丢失，任意设备打开网站就写。
-于是，能不能就在 Bodhi 上写，然后内容就神奇得变成一个博客呢？
-
-## What
-
-在 GitHub 上 fork 这个项目之后，在仓库的 Actions Variables（或自己创建/编辑 `.env`）中填入 `TOKEN` 和 `AUTHORS`。
-GitHub Action 会自动定时同步你在 Bodhi 上发表的内容并发布到 GitHub Pages；同步内容不会提交回仓库，fork 的 `main` 保持干净，可以直接用 GitHub 的 **Sync fork** 同步上游更新。
-
----
+在 [Bodhi](https://bodhi.wtf) 上写作，自动同步并发布为 GitHub Pages 静态博客。Fork 后只需要配置 `.env`，其余交给 GitHub Actions。
 
 ## 它会做什么
 
@@ -20,34 +10,36 @@ GitHub Action 会自动定时同步你在 Bodhi 上发表的内容并发布到 G
 - 生成静态博客并部署到 GitHub Pages：
   - 首页文章列表（日期 + 标题，支持标题/日期搜索，按 `/` 聚焦搜索框）
   - 可选 About 页入口：通过 `ABOUT_POST` 把某一篇文章固定在右上角 RSS 左边
-  - 文章页（Markdown + GFM 表格/任务列表/删除线、代码高亮与复制按钮、仓库内配图 + CDN/Arweave 兜底、点击查看大图、引用卡片）
-  - 自动/手动浅色与深色主题（暖纸色与少量琥珀色点缀；左上角 logo 可通过 `SITE_LOGO` 配置）
+  - 文章页（Markdown + GFM 表格/任务列表/删除线、代码高亮与复制按钮、本地配图 + CDN/Arweave 兜底、点击查看大图、引用卡片）
+  - 自动/手动浅色与深色主题（暖纸色与少量琥珀色点缀；左上角圆形 logo 可通过 `SITE_LOGO` 配置）
   - `feed.xml`（Atom）、`sitemap.xml`、`robots.txt`、`404.html`、自适应手机
   - 站内链接均为相对路径，直接兼容 `https://<用户名>.github.io/<仓库名>/` 这类项目子路径
 
 ## 快速开始
 
 1. 在 GitHub 上 **Fork** 这个仓库。
-2. 配置你的博客信息（二选一）：
-   - **推荐**：进入 fork 仓库的 **Settings → Secrets and variables → Actions → Variables**，添加 `TOKEN`、`AUTHORS` 及需要的可选项（同名变量见 `.env.example`）。
-   - 或者：在 fork 仓库里新建 `.env` 文件（可以直接在网页上编辑，格式参考 `.env.example`），至少填好：
+2. 在 fork 仓库根目录新建 `.env` 文件并提交（可以直接在 GitHub 网页上创建/编辑，内容参考 `.env.example`），至少填好：
 
-     ```dotenv
-     # Bodhi token 合约地址
-     TOKEN=0x32bE644989F136C33319d9558460924642778C35
-     # 要同步的作者钱包地址，多个用英文逗号分隔；填 all 同步该 token 下全部作者
-     AUTHORS=0xe49D20982332D013be53035543dB2437F0173879
-     ```
+   ```dotenv
+   # Bodhi token 合约地址
+   TOKEN=0x32bE644989F136C33319d9558460924642778C35
+   # 要同步的作者钱包地址，多个用英文逗号分隔；填 all 同步该 token 下全部作者
+   AUTHORS=0xe49D20982332D013be53035543dB2437F0173879
+   ```
+
+   其余可选项见 `.env.example` 和下方配置表。
+
+   > `.env` 里只有公开的 token 和钱包地址（链上公开数据），不是密钥，可以放心提交到 fork 仓库。这个文件由你的 fork 自己管理，上游更新不会修改或覆盖它。
 
 3. 打开 fork 仓库的 **Actions** 标签页，点击启用 workflows（fork 默认不会自动运行 Actions）。
 4. 进入 **Settings → Pages → Build and deployment**，把 **Source** 选为 **GitHub Actions**。
 5. 在 **Actions → Sync Bodhi & Deploy Pages → Run workflow** 手动运行一次。完成后站点地址是 `https://<你的用户名>.github.io/<仓库名>/`。
 
-之后每 6 小时会自动同步一次（cron 为 UTC 时间 `23 */6 * * *`，GitHub 的定时任务可能会有几分钟延迟）；你修改 `.env` / Variables 并 push 也会立即触发一次同步与部署。
+之后每 6 小时会自动同步一次（cron 为 UTC 时间 `23 */6 * * *`，GitHub 的定时任务可能会有几分钟延迟）；修改 `.env` 并 push 也会立即触发一次同步与部署。
 
-> 上游不再跟踪 `.env` 和 `content/`，其中 `content/` 在 `.gitignore` 里，而 `.env` 故意没有加入 `.gitignore`：你可以把配置放在 Actions Variables，也可以把只包含公开地址（不是密钥）的 `.env` 直接创建并提交在 fork 仓库里。上游永远不会修改 `.env` 这个路径，所以两种方式都不会被上游更新覆盖或产生同步冲突。
+> 也支持把同名配置放到 **Settings → Secrets and variables → Actions → Variables**；非空的 Variables 会优先于 `.env`。推荐直接用 `.env`，在仓库里编辑和查看都更方便。
 
-## 配置项（`.env` / Actions Variables）
+## 配置项（`.env`）
 
 | 变量 | 必填 | 说明 |
 | --- | --- | --- |
@@ -55,7 +47,7 @@ GitHub Action 会自动定时同步你在 Bodhi 上发表的内容并发布到 G
 | `AUTHORS` | 是 | 要同步的作者钱包地址，多个用英文逗号分隔；填 `all` 同步该 token 下所有作者 |
 | `SITE_TITLE` | 否 | 站点标题，默认使用 token 的名称（例如 `Bodhi`），取不到时用 `Bodhi Blog` |
 | `SITE_DESCRIPTION` | 否 | 站点副标题 / 简介，同时用于 SEO 与 RSS；配置后显示在首页标题下方 |
-| `SITE_LOGO` | 否 | 左上角 logo，支持 `https://...` 图片地址或 `assets/` 下的文件路径（如 `assets/logo.svg`）；留空则不显示 |
+| `SITE_LOGO` | 否 | 左上角圆形 logo，支持 `https://...` 图片地址或 `assets/` 下的文件路径（如 `assets/logo.svg`）；留空则不显示 |
 | `SITE_LINK_COLOR` | 否 | 链接颜色（也兼容 `LINK_COLOR`），十六进制颜色值，在 `.env` 中写成 `SITE_LINK_COLOR="#61b04b"`；留空使用默认配色 |
 | `SITE_SELECTION_COLOR` | 否 | 选中文字的背景色（也兼容 `SELECTION_COLOR`），十六进制颜色值，在 `.env` 中写成 `SITE_SELECTION_COLOR="#d9d9d9"`；留空使用默认配色 |
 | `ABOUT_POST` | 否 | 把某一篇文章作为 About 页固定在右上角（RSS 左边），填 actionKey（如 `v2-1`）、slug（如 `2026-12-18`）或 `ar://` URI；留空则不显示 |
@@ -93,7 +85,7 @@ npm test         # 运行单元与集成测试
 ## 同步与排版规则
 
 - **数据来源**：分页读取 `GET /tokens/{token}/actions?sort=new&start=&limit=100`，按 `creator` 过滤 `AUTHORS`，再逐个读取 `GET /tokens/{token}/actions/{actionKey}` 补全正文、`images`、`quote`、`refs`。
-- **增量与兜底**：action 内容不可变，本地（工作流中是 Actions cache）已有且 `uri` 一致的文章（包括只有图片的 action）不会重复请求详情；详情里正文为空时会按官方逻辑回退读取 `https://arweave.net/{id}`；单篇暂时取不到正文会跳过（已有旧内容的保留旧内容），下次同步自动重试；开启 `MIRROR_IMAGES` 后，已在本地的配图不会重复下载，缺失的配图每次同步都会重试补齐。
+- **增量与兜底**：action 内容不可变，本地或 Actions cache 中已有且 `uri` 一致的文章（包括只有图片的 action）不会重复请求详情；详情里正文为空时会按官方逻辑回退读取 `https://arweave.net/{id}`；单篇暂时取不到正文会跳过（已有旧内容的保留旧内容），下次同步自动重试；开启 `MIRROR_IMAGES` 后，已在本地的配图不会重复下载，缺失的配图每次同步都会重试补齐。
 - **清理**：当 `TOKEN` / `AUTHORS` 变化后，不再属于当前范围的已同步文章会从 `content/posts/` 移除；没有 `actionKey` 的手写 Markdown 不会被删除。
 - **标题提取**：
   - 正文以 Markdown 标题（`# 标题` 或 Setext 标题）开头：取标题并从正文中移除；
@@ -107,8 +99,8 @@ npm test         # 运行单元与集成测试
 ## 项目结构
 
 ```
+.env                         自己的配置（复制 .env.example；由 fork 自行管理）
 .env.example                 配置示例
-.env                         自己的配置（可选；上游不跟踪，fork 可自行创建并提交）
 .github/workflows/sync.yml   定时同步 + 构建 + 部署 GitHub Pages
 assets/
   style.css                  站点样式（浅色/深色主题变量）
@@ -138,31 +130,17 @@ test-support/helpers.js       测试用 Mock Bodhi API 与临时目录
 
 ## 同步上游更新
 
-现在可以直接用 GitHub 自带的 **Sync fork**：
+在 fork 仓库首页点击 **Sync fork → Update branch** 即可。
 
-- 上游仓库不再跟踪 `.env` 和 `content/`：配置用 Actions Variables 或 fork 自己的 `.env`，同步内容也不提交回仓库。因此你在 fork 里的改动（配置、文章、配图）不会和上游更新改到同一个文件；上游有新提交时，在 fork 首页点 **Sync fork → Update branch** 即可无冲突同步。
-- 只有当你自己修改了模板代码（例如 `assets/style.css`、`src/` 等）且上游也改了同一处时，才需要手动解决冲突。
-- 上游新增的配置项会出现在 `.env.example` 里，需要时在 Actions Variables 或自己的 `.env` 中补上。
-
-**之前已经同步过 `content/` 或改过 `.env` 的旧 fork** 需要做一次迁移：先把 `.env` 的内容配置到 Actions Variables，然后执行：
-
-```bash
-git remote add upstream https://github.com/t9tio/bb.git   # 只需执行一次
-git fetch upstream
-git merge --no-commit upstream/main || true
-git rm -rf --ignore-unmatch .env content
-git add -A
-git commit -m "chore: migrate to upstream layout"
-git push origin main
-```
-
-完成后 fork 的 `main` 就只包含模板代码，以后都可以直接用 **Sync fork** 同步。
+- 你的 `.env` 配置和同步生成的文章、配图不会与上游更新冲突：`.env` 由你的 fork 自己管理，`content/` 也不提交到仓库。
+- 如果自己修改过模板代码（如 `assets/style.css`、`src/` 等）且上游也改了同一处，需要手动解决冲突。
+- 上游新增的配置项会出现在 `.env.example` 里，按需补充到自己的 `.env`。
 
 ## 常见问题
 
 - **Actions 没有自动运行**：fork 仓库默认关闭 Actions，需要到 Actions 页启用；另外 GitHub 会在 fork 仓库 60 天无活动后暂停定时任务，到 Actions 页重新启用或手动 Run workflow 即可。
 - **Deploy 失败或 Pages 404**：确认 **Settings → Pages → Source** 已选为 **GitHub Actions**；如果是首次部署，先手动 Run workflow。
 - **部署时权限不足**：到 **Settings → Actions → General → Workflow permissions** 选择 **Read and write permissions** 后重试。
-- **仓库里为什么没有 `.env` / `content/`**：上游不再跟踪它们；`content/` 在 `.gitignore` 里，`.env` 没有 ignore，方便 fork 自行创建并提交。配置可以放在 Actions Variables 或 fork 自己的 `.env`；`content/` 在每次 Actions 运行时从 Bodhi 同步生成（并用 Actions cache 保留增量缓存）。
-- **想用自定义域名**：在 Actions Variables 或 `.env` 里填 `CNAME=blog.example.com`（可同时填 `SITE_URL=https://blog.example.com`），并在仓库 Pages 设置和 DNS 里完成域名绑定。
+- **同步后的文章在哪里**：每次 Actions 运行时从 Bodhi 同步到 `content/` 用于构建，并用 Actions cache 保留缓存，不提交回仓库；本地执行 `npm run sync` 会生成在本地 `content/` 目录（已 gitignore）。
+- **想用自定义域名**：在 `.env` 里填 `CNAME=blog.example.com`（可同时填 `SITE_URL=https://blog.example.com`），并在仓库 Pages 设置和 DNS 里完成域名绑定。
 - **想立刻更新**：到 Actions 页手动 Run workflow；或本地 `npm run sync && npm run build` 预览（生成的 `content/` 不会提交到仓库）。
