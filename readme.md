@@ -109,6 +109,7 @@ npm test         # 运行单元与集成测试
 ```
 .env.example                 配置示例
 .github/workflows/sync.yml   定时同步 + 构建 + 部署 GitHub Pages
+.github/workflows/upstream-sync.yml  一键/每周同步上游模板代码
 assets/
   style.css                  站点样式（浅色/深色主题变量）
   app.js                     主题切换、搜索、灯箱、代码复制、图片兜底
@@ -133,6 +134,24 @@ scripts/
   sync.js / build.js / preview.js   CLI 入口
 test/                         node:test 测试（npm test）
 test-support/helpers.js       测试用 Mock Bodhi API 与临时目录
+```
+
+## 同步上游更新
+
+Fork 之后想同步本项目的新功能，不需要手动解决 `.env` 和文章冲突：
+
+- 新 fork 的仓库自带 **Actions → Update from Upstream → Run workflow**。它会拉取上游 `t9tio/bb` 的最新代码并合并，同时始终保留你 fork 自己的 `.env` 和 `content/`（文章、配图、`site.json`），其余冲突优先保留你当前的版本。合并成功后会运行测试，并自动触发一次同步与部署。
+- 默认每周一自动检查一次上游更新；如果不想自动更新，删掉 `.github/workflows/upstream-sync.yml` 里的 `schedule` 即可。
+- 上游新增的配置项会出现在 `.env.example` 里，需要时按说明复制到自己的 `.env`。
+- 如果仓库不是 fork（例如用 template 创建），可以在 **Settings → Secrets and variables → Actions → Variables** 里添加 `UPSTREAM_REPO=t9tio/bb` 来指定上游仓库。
+
+**已有的旧 fork** 需要先手动同步一次，才能拿到这个 workflow（也会把之前的分叉历史合并进来）：
+
+```bash
+git remote add upstream https://github.com/t9tio/bb.git   # 只需执行一次
+git fetch upstream
+git merge -X ours upstream/main
+git push origin main
 ```
 
 ## 常见问题

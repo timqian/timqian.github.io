@@ -170,7 +170,8 @@ input:focus-visible,
   flex: none;
   width: 1.5em;
   height: 1.5em;
-  object-fit: contain;
+  border-radius: 50%;
+  object-fit: cover;
   color: var(--text-primary);
   transition: color 0.2s ease, transform 0.35s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
